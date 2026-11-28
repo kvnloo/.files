@@ -1,9 +1,13 @@
-# Hermes kanban WIP caps (studio). Kanban t_fb06f52c, Kevin approved 2026-11-26 ("ya").
+# Hermes kanban WIP caps (studio). Kanban t_d838b7c5.
+# Kevin 2026-11-28 ~14:06: "why do we need a limit of 8 or 12.... can we just get rid of
+# the limit? the only limits should be hardware - ram & storage." This replaces the
+# 8 / 3 caps of t_fb06f52c (commit affef822).
 # Policy: kvnloo/home docs/KANBAN.md "WIP caps".
 # Applied to the `kanban:` block of ~/.hermes/config.yaml (default) and of profiles
 # tek, poteto, kun, z0, cfg, pc. Other keys in each block are left as they are.
-# Dispatcher reads these at gateway start: restart the gateway when idle (check `lsof -i :9168`).
-# Undo: delete the two keys, then restart the gateway when idle.
+# 64 = 36 GB RAM / 512 MB per worker. No per-profile cap: leave
+# max_in_progress_per_profile unset.
+# The gateway dispatcher reads only the host block, at gateway start: restart the
+# gateway when idle (check `lsof -i :9168`).
 kanban:
-  max_in_progress: 8            # host-wide, all boards share it
-  max_in_progress_per_profile: 3
+  max_in_progress: 64           # host-wide, all boards share it; hardware bound only
