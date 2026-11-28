@@ -62,7 +62,7 @@ source = "scripts/loc"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "L0 locate lever for agents (AgentSys Track F): basename index of /mnt/zer0models, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
+reason = "L0 locate lever for agents (AgentSys Track F): basename index of <private:mount-path>, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
 
 [[user]]
 live = "~/.config/systemd/user/loc-index.service"
@@ -70,7 +70,7 @@ source = "config/systemd/user/loc-index.service"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "L0 locate lever for agents (AgentSys Track F): basename index of /mnt/zer0models, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
+reason = "L0 locate lever for agents (AgentSys Track F): basename index of <private:mount-path>, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
 
 [[user]]
 live = "~/.config/systemd/user/loc-index.timer"
@@ -78,7 +78,7 @@ source = "config/systemd/user/loc-index.timer"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "L0 locate lever for agents (AgentSys Track F): basename index of /mnt/zer0models, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
+reason = "L0 locate lever for agents (AgentSys Track F): basename index of <private:mount-path>, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
 
 [[user]]
 live = "~/.config/systemd/user/timers.target.wants/loc-index.timer"
@@ -1465,8 +1465,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "d51e2cde2334f7730561ab9d8df6cbef179b0a20cc82869fd2fae20ba6a3b85e"
 
 [[user]]
-live = "~/.config/systemd/user/app-o8@autostart.service.d/90-service-watch.conf"
-source = "config/systemd/user/app-o8@autostart.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -1474,8 +1474,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "67b464e2005673d738b505f102e4e8d71f5b318c019167a97590d3d87b9331c2"
 
 [[user]]
-live = "~/.config/systemd/user/app-org.kde.kdeconnect.daemon@autostart.service.d/90-service-watch.conf"
-source = "config/systemd/user/app-org.kde.kdeconnect.daemon@autostart.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -1609,8 +1609,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "b287e6027c06c1162595432d524be7647da48eec617cd5c87da82c5cd819a0c9"
 
 [[user]]
-live = "~/.config/systemd/user/dbus-:1.1-org.freedesktop.secrets@0.service.d/90-service-watch.conf"
-source = "config/systemd/user/dbus-:1.1-org.freedesktop.secrets@0.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/dbus-:<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/dbus-:<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -1618,8 +1618,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "313326a1ccbfbdfe8d8395512f4192213e3836a6450dd114fcee14f0b9c6645d"
 
 [[user]]
-live = "~/.config/systemd/user/dbus-:1.11504-org.a11y.atspi.Registry@0.service.d/90-service-watch.conf"
-source = "config/systemd/user/dbus-:1.11504-org.a11y.atspi.Registry@0.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/dbus-:<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/dbus-:<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -1627,8 +1627,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "169aa35364986c4eb073cfe6da300ad4b4f4f9436c93a5d8a34c175c3f8b4827"
 
 [[user]]
-live = "~/.config/systemd/user/dbus-:1.56-org.a11y.atspi.Registry@0.service.d/90-service-watch.conf"
-source = "config/systemd/user/dbus-:1.56-org.a11y.atspi.Registry@0.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/dbus-:<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/dbus-:<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -2717,8 +2717,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "a5cf758baf4fa1cf61b723550c12a8141262bd9ece95f40f4272e735ea02dc63"
 
 [[user]]
-live = "~/.config/systemd/user/tern-queue-loop@s22.service.d/90-service-watch.conf"
-source = "config/systemd/user/tern-queue-loop@s22.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -2726,8 +2726,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "34f65360b4b0ad963280fd4119ee9b233bf84cadc58b86eb129c00386c5937b3"
 
 [[user]]
-live = "~/.config/systemd/user/tern-queue-loop@s25.service.d/90-service-watch.conf"
-source = "config/systemd/user/tern-queue-loop@s25.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -2997,8 +2997,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "fae1b99744998a297793d026b3e862bc95f540c382613be5d1a8eaea862bae49"
 
 [[user]]
-live = "~/.config/systemd/user/wayland-session-bindpid@5058.service.d/90-service-watch.conf"
-source = "config/systemd/user/wayland-session-bindpid@5058.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -3006,8 +3006,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "ee8c752371e92e4edb65657410d9de878a66749f341a57f916dcbcbc2814fe16"
 
 [[user]]
-live = "~/.config/systemd/user/wayland-session-bindpid@622972.service.d/90-service-watch.conf"
-source = "config/systemd/user/wayland-session-bindpid@622972.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -3015,8 +3015,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "ec07af01c98399aaf2f6b9dfbce63e39d4af08add024bd76dd22a087206ed432"
 
 [[user]]
-live = "~/.config/systemd/user/wayland-wm-env@hyprland.desktop.service.d/90-service-watch.conf"
-source = "config/systemd/user/wayland-wm-env@hyprland.desktop.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -3024,8 +3024,8 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "fb0034dc092d20457fa49f3f99d4b1fb581c53460331edb2ce1c23288922a282"
 
 [[user]]
-live = "~/.config/systemd/user/wayland-wm@hyprland.desktop.service.d/90-service-watch.conf"
-source = "config/systemd/user/wayland-wm@hyprland.desktop.service.d/90-service-watch.conf"
+live = "~/.config/systemd/user/<private:email>.d/90-service-watch.conf"
+source = "config/systemd/user/<private:email>.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
@@ -3908,6 +3908,7 @@ reason = "Expose required Metro only on tailnet, not an unauthenticated LAN wild
 [[user]]
 live = "~/.config/dash-services/bridge.env"
 source = "config/dash-services/bridge.env"
+render = "private-overlay"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/install-dash-services"
@@ -3916,6 +3917,7 @@ reason = "Minimal non-secret bridge launch configuration replaces captured deskt
 [[user]]
 live = "~/.config/dash-services/metro.env"
 source = "config/dash-services/metro.env"
+render = "private-overlay"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/install-dash-services"
@@ -4287,8 +4289,8 @@ reason = "Preserve observed host configuration; docs/fleet/DESKTOP-ADMISSION.md 
 stage = "oomd"
 
 [[system]]
-live = "/etc/systemd/system/user@1000.service.d/99-host-oomd.conf"
-source = "config/host/etc/systemd/system/user@1000.service.d/99-host-oomd.conf"
+live = "/etc/systemd/system/<private:email>.d/99-host-oomd.conf"
+source = "config/host/etc/systemd/system/<private:email>.d/99-host-oomd.conf"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4370,8 +4372,8 @@ reason = "Propagate7GiB measured desktop reclaim reserve; DESKTOP-ADMISSION.md"
 effective = { MemoryMin = "7516192768", MemoryLow = "7516192768" }
 
 [[system]]
-live = "/etc/systemd/system/user@1000.service.d/70-desktop-reserve.conf"
-source = "config/host/etc/systemd/system/user@1000.service.d/70-desktop-reserve.conf"
+live = "/etc/systemd/system/<private:email>.d/70-desktop-reserve.conf"
+source = "config/host/etc/systemd/system/<private:email>.d/70-desktop-reserve.conf"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4688,33 +4690,33 @@ migration_sha256 = "00b4550b9e4e84095eecd2877ebb487959972b6aeda3a0f94557e19ba6f4
 # timer stay installed for a manual `systemctl --user start ctx-import.service`. memory-services-20261027.
 
 [[pending_action]]
-paths = ["/etc/default/earlyoom", "/etc/sysctl.d/99-groot.conf", "/etc/systemd/journald.conf.d/50-groot-retention.conf", "/etc/systemd/system/user-1000.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/user.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/user@1000.service.d/70-desktop-reserve.conf", "/etc/systemd/zram-generator.conf", "vm.dirty_bytes", "vm.dirty_background_bytes", "net.ipv4.conf.all.rp_filter", "net.ipv4.conf.default.rp_filter", "net.netfilter.nf_conntrack_max", "user-1000.slice", "user.slice", "user@1000.service"]
+paths = ["/etc/default/earlyoom", "/etc/sysctl.d/99-groot.conf", "/etc/systemd/journald.conf.d/50-groot-retention.conf", "/etc/systemd/system/user-1000.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/user.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/<private:email>.d/70-desktop-reserve.conf", "/etc/systemd/zram-generator.conf", "vm.dirty_bytes", "vm.dirty_background_bytes", "net.ipv4.conf.all.rp_filter", "net.ipv4.conf.default.rp_filter", "net.netfilter.nf_conntrack_max", "user-1000.slice", "user.slice", "<private:email>"]
 owner = "scripts/apply-host-system"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --apply"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/apply-host-system --apply"
 reason = "ROOT-APPLY.md stage 3; root activation remains pending. Preserve zram capacity; never restart the user manager or desktop."
 
 [[pending_action]]
-paths = ["/etc/systemd/system/-.slice.d/99-host-oomd.conf", "/etc/systemd/system/system.slice.d/99-host-oomd.conf", "/etc/systemd/system/user-1000.slice.d/99-host-oomd.conf", "/etc/systemd/system/user.slice.d/99-host-oomd.conf", "/etc/systemd/system/user@1000.service.d/99-host-oomd.conf", "system.slice"]
+paths = ["/etc/systemd/system/-.slice.d/99-host-oomd.conf", "/etc/systemd/system/system.slice.d/99-host-oomd.conf", "/etc/systemd/system/user-1000.slice.d/99-host-oomd.conf", "/etc/systemd/system/user.slice.d/99-host-oomd.conf", "/etc/systemd/system/<private:email>.d/99-host-oomd.conf", "system.slice"]
 owner = "scripts/apply-host-system"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --oomd --apply"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/apply-host-system --oomd --apply"
 reason = "ROOT-APPLY.md stage 2 precedes stage 3; remove broad oomd candidates without disabling hard caps or claiming global OOM protection."
 
 [[pending_action]]
 paths = ["session.slice"]
 owner = "scripts/setup-k3s.sh"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/setup-k3s.sh server && sudo systemctl is-active k3s.service && sudo systemctl show kubepods.slice -p MemoryMax"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/setup-k3s.sh server && sudo systemctl is-active k3s.service && sudo systemctl show kubepods.slice -p MemoryMax"
 reason = "ROOT-APPLY.md stage 4 requires workload checkpoints and an approved k3s restart window; current largest pod cap violates the desktop reserve guard. Re-observe actual Allocatable and cgroup cap after activation."
 
 [[pending_action]]
 paths = ["/etc/locale.gen.pacnew", "/etc/mkinitcpio.conf.pacnew", "/etc/pacman.d/cachyos-mirrorlist.pacnew", "/etc/pacman.d/cachyos-v3-mirrorlist.pacnew", "/etc/pacman.d/cachyos-v4-mirrorlist.pacnew", "/etc/pacman.d/mirrorlist.pacnew", "/etc/resolv.conf.pacnew", "/etc/tpm2-tss/fapi-profiles/P_ECCP384SHA384.json.pacnew", "/etc/tpm2-tss/fapi-profiles/P_RSA3072SHA384.json.pacnew"]
 owner = "operator package configuration review"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --audit"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/apply-host-system --audit"
 reason = "ROOT-APPLY.md stage 1 inventories nine exact upgrade leftovers for deliberate per-file review; audit is read-only, not a merge or deletion. Do not replace generated resolver, mirror, boot or TPM state blindly."
 
 [[pending_action]]
 paths = ["/etc/NetworkManager/system-connections", "/etc/audit/plugins.d", "/etc/cni/net.d", "/etc/credstore", "/etc/credstore.encrypted", "/etc/cryptsetup-keys.d", "/etc/cups/ssl", "/etc/pacman.d/gnupg/crls.d", "/etc/pacman.d/gnupg/openpgp-revocs.d", "/etc/pacman.d/gnupg/private-keys-v1.d", "/etc/polkit-1/rules.d", "/etc/sudoers.d"]
 owner = "scripts/apply-host-system"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --audit"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/apply-host-system --audit"
 reason = "ROOT-APPLY.md stage 1 closes permission-limited inventory gaps without printing credential values; unreadable paths remain unknown until audited."
 
 [[user]]
@@ -4830,8 +4832,8 @@ owner = "scripts/apply-agent-oom"
 reason = "INFRA-1 2026-10-27: memory drift law (L10) compares effective cgroup/systemd values with config/host/groot-memory-intent.toml; the timer is the cold-boot gate."
 
 [[user]]
-live = "~/.config/systemd/user/wayland-wm@hyprland.desktop.service.d/60-ui-tier.conf"
-source = "config/systemd/user/wayland-wm@hyprland.desktop.service.d/60-ui-tier.conf"
+live = "~/.config/systemd/user/<private:email>.d/60-ui-tier.conf"
+source = "config/systemd/user/<private:email>.d/60-ui-tier.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"

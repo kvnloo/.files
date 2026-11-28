@@ -10,6 +10,8 @@ import unittest
 from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Reserved example tailnet addresses (fixture overlay), also under plain `unittest`.
+os.environ.setdefault("DOTFILES_PRIVATE_DIR", str(ROOT / "tests/fixtures/private-overlay"))
 sys.path.insert(0, str(ROOT / "scripts"))
 fleet = importlib.machinery.SourceFileLoader('fleet_admission', str(ROOT/'scripts/fleet')).load_module()
 classifier = importlib.machinery.SourceFileLoader('agent_classifier', str(ROOT/'scripts/agent-resource-classify')).load_module()
@@ -49,7 +51,7 @@ class Admission(unittest.TestCase):
         self.launch_rejected({'error': 'probe failed'}, {})
 
     def test_groot_has_no_host_lane(self):
-        self.assertEqual(fleet.eligible(fleet.registry()[1]['groot'], self.args, {}), 'no host lane')
+        self.assertEqual(fleet.eligible(fleet.registry()[1]['<private:host-name>'], self.args, {}), 'no host lane')
 
     def test_explicit_paused_node_is_temporary_failure(self):
         self.n['lane_enabled'] = True
@@ -155,7 +157,7 @@ class Admission(unittest.TestCase):
 class PhonePlacement(unittest.TestCase):
     def test_s25_gates_before_transfer_and_never_falls_back_to_groot(self):
         nodes = fleet.registry()[1]
-        nodes = {name: nodes[name] for name in ("omarchy-phone", "groot")}
+        nodes = {name: nodes[name] for name in ("omarchy-phone", "<private:host-name>")}
         args = types.SimpleNamespace(
             node=None, cls="phone", arch="arm64", tolerate=["phone"],
             cmd=["true"], mem=None, cpus=None, timeout=60, src=str(ROOT),
@@ -184,7 +186,7 @@ class PhonePlacement(unittest.TestCase):
             self.assertEqual(argv[:4], [sys.executable, str(ROOT/"scripts/fleet-adb"),
                                        "run", "omarchy-phone"])
             self.assertEqual(argv[-2:], ["--", "true"])
-            self.assertNotIn("100.113.138.100", " ".join(argv))
+            self.assertNotIn(fleet.registry()[1]["<private:host-name>"]["tailnet_ip"], " ".join(argv))
             self.assertFalse(any("ssh" in value for value in argv))
             # At 2% unplugged the native lane remains usable even with hot,
             # memory-starved guest telemetry: Android owns those resources.
