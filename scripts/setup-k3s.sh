@@ -131,21 +131,32 @@ cmd_gpu() {
 
 kc() { KUBECONFIG="${KUBECONFIG:-$HOME/.kube/k3s.yaml}" kubectl "$@"; }
 
+# Fill every ${KEY} (node names, cluster addresses) from the local config into a temp dir;
+# prints its path. Stops on any unset key.
+rendered() {
+  local src=$1 out f; out=$(mktemp -d)
+  for f in "$src"/*.yaml; do
+    "$REPO/scripts/private-overlay" render "$f" >"$out/$(basename "$f")" || die "render $f"
+  done
+  echo "$out"
+}
+
 cmd_apply() {
   [ "$(id -u)" -ne 0 ] || die "run apply as your user, not root"
-  kc apply -f "$CFG/manifests/"
+  local dir; dir=$(rendered "$CFG/manifests"); trap 'rm -rf "$dir"' RETURN
+  kc apply -f "$dir/"
   kc -n kube-system rollout status ds/nvidia-device-plugin --timeout=180s || true
 }
 
 cmd_kueue() {
   [ "$(id -u)" -ne 0 ] || die "run kueue as your user, not root"
-  local tmp; tmp=$(mktemp); trap 'rm -f "$tmp"' RETURN
+  local tmp dir; tmp=$(mktemp); dir=$(rendered "$CFG/kueue"); trap 'rm -rf "$tmp" "$dir"' RETURN
   curl -fsSL "https://github.com/kubernetes-sigs/kueue/releases/download/$KUEUE_VERSION/manifests.yaml" -o "$tmp"
   echo "$KUEUE_SHA256  $tmp" | sha256sum -c --quiet - || die "kueue $KUEUE_VERSION manifest hash mismatch"
   kc apply --server-side --force-conflicts -f "$tmp" >/dev/null
   kc -n kueue-system rollout status deploy/kueue-controller-manager --timeout=300s
   # The admission webhook can lag the rollout by a few seconds.
-  local i; for i in 1 2 3 4 5 6; do kc apply -f "$CFG/kueue/" && return 0; sleep 10; done
+  local i; for i in 1 2 3 4 5 6; do kc apply -f "$dir/" && return 0; sleep 10; done
   die "kueue queues did not apply"
 }
 
@@ -158,9 +169,14 @@ cmd_admit() {
   kc wait --for=condition=Ready "node/$node" --timeout=300s >/dev/null
   local i job spec
   for i in 1 2 3 4 5; do
-    spec=$(python3 - "$CFG/smoke/isolation-job.yaml" "$node" <<'PY'
+    spec=$(python3 - "$CFG/smoke/isolation-job.yaml" "$node" "$REPO/scripts" <<'PY'
 import sys, yaml
-d = yaml.safe_load(open(sys.argv[1]))
+sys.path.insert(0, sys.argv[3])
+import private_overlay  # the job probes the desktop's addresses, named only in .env.local
+try:
+    d = yaml.safe_load(private_overlay.expand(open(sys.argv[1]).read()))
+except private_overlay.PrivateOverlayError as exc:
+    sys.exit(f"setup-k3s: {exc}")
 s = d["spec"]["template"]["spec"]
 s["nodeSelector"] = {"kubernetes.io/hostname": sys.argv[2]}
 s["tolerations"] = [{"key": "z0.dev/onboarding", "operator": "Exists", "effect": "NoSchedule"}]
@@ -191,7 +207,10 @@ cmd_check() {
     python3 -c 'import sys,yaml; list(yaml.safe_load_all(open(sys.argv[1])))' "$f" || die "bad yaml: $f"
   done
   say "manifests parse"
-  if kc version >/dev/null 2>&1; then kc apply --dry-run=server -f "$CFG/manifests/" >/dev/null && say "server dry-run ok"; fi
+  if kc version >/dev/null 2>&1; then
+    local dir; dir=$(rendered "$CFG/manifests"); trap 'rm -rf "$dir"' RETURN
+    kc apply --dry-run=server -f "$dir/" >/dev/null && say "server dry-run ok"
+  fi
 }
 
 cmd_uninstall() {

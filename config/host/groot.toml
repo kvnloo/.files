@@ -62,7 +62,7 @@ source = "scripts/loc"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "L0 locate lever for agents (AgentSys Track F): basename index of /mnt/zer0models, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
+reason = "L0 locate lever for agents (AgentSys Track F): basename index of <private:mount-path>, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
 
 [[user]]
 live = "~/.config/systemd/user/loc-index.service"
@@ -70,7 +70,7 @@ source = "config/systemd/user/loc-index.service"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "L0 locate lever for agents (AgentSys Track F): basename index of /mnt/zer0models, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
+reason = "L0 locate lever for agents (AgentSys Track F): basename index of <private:mount-path>, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
 
 [[user]]
 live = "~/.config/systemd/user/loc-index.timer"
@@ -78,7 +78,7 @@ source = "config/systemd/user/loc-index.timer"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "L0 locate lever for agents (AgentSys Track F): basename index of /mnt/zer0models, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
+reason = "L0 locate lever for agents (AgentSys Track F): basename index of <private:mount-path>, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
 
 [[user]]
 live = "~/.config/systemd/user/timers.target.wants/loc-index.timer"
@@ -3908,6 +3908,7 @@ reason = "Expose required Metro only on tailnet, not an unauthenticated LAN wild
 [[user]]
 live = "~/.config/dash-services/bridge.env"
 source = "config/dash-services/bridge.env"
+render = "private-overlay"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/install-dash-services"
@@ -3916,6 +3917,7 @@ reason = "Minimal non-secret bridge launch configuration replaces captured deskt
 [[user]]
 live = "~/.config/dash-services/metro.env"
 source = "config/dash-services/metro.env"
+render = "private-overlay"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/install-dash-services"
@@ -4690,31 +4692,31 @@ migration_sha256 = "00b4550b9e4e84095eecd2877ebb487959972b6aeda3a0f94557e19ba6f4
 [[pending_action]]
 paths = ["/etc/default/earlyoom", "/etc/sysctl.d/99-groot.conf", "/etc/systemd/journald.conf.d/50-groot-retention.conf", "/etc/systemd/system/user-1000.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/user.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/user@1000.service.d/70-desktop-reserve.conf", "/etc/systemd/zram-generator.conf", "vm.dirty_bytes", "vm.dirty_background_bytes", "net.ipv4.conf.all.rp_filter", "net.ipv4.conf.default.rp_filter", "net.netfilter.nf_conntrack_max", "user-1000.slice", "user.slice", "user@1000.service"]
 owner = "scripts/apply-host-system"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --apply"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/apply-host-system --apply"
 reason = "ROOT-APPLY.md stage 3; root activation remains pending. Preserve zram capacity; never restart the user manager or desktop."
 
 [[pending_action]]
 paths = ["/etc/systemd/system/-.slice.d/99-host-oomd.conf", "/etc/systemd/system/system.slice.d/99-host-oomd.conf", "/etc/systemd/system/user-1000.slice.d/99-host-oomd.conf", "/etc/systemd/system/user.slice.d/99-host-oomd.conf", "/etc/systemd/system/user@1000.service.d/99-host-oomd.conf", "system.slice"]
 owner = "scripts/apply-host-system"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --oomd --apply"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/apply-host-system --oomd --apply"
 reason = "ROOT-APPLY.md stage 2 precedes stage 3; remove broad oomd candidates without disabling hard caps or claiming global OOM protection."
 
 [[pending_action]]
 paths = ["session.slice"]
 owner = "scripts/setup-k3s.sh"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/setup-k3s.sh server && sudo systemctl is-active k3s.service && sudo systemctl show kubepods.slice -p MemoryMax"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/setup-k3s.sh server && sudo systemctl is-active k3s.service && sudo systemctl show kubepods.slice -p MemoryMax"
 reason = "ROOT-APPLY.md stage 4 requires workload checkpoints and an approved k3s restart window; current largest pod cap violates the desktop reserve guard. Re-observe actual Allocatable and cgroup cap after activation."
 
 [[pending_action]]
 paths = ["/etc/locale.gen.pacnew", "/etc/mkinitcpio.conf.pacnew", "/etc/pacman.d/cachyos-mirrorlist.pacnew", "/etc/pacman.d/cachyos-v3-mirrorlist.pacnew", "/etc/pacman.d/cachyos-v4-mirrorlist.pacnew", "/etc/pacman.d/mirrorlist.pacnew", "/etc/resolv.conf.pacnew", "/etc/tpm2-tss/fapi-profiles/P_ECCP384SHA384.json.pacnew", "/etc/tpm2-tss/fapi-profiles/P_RSA3072SHA384.json.pacnew"]
 owner = "operator package configuration review"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --audit"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/apply-host-system --audit"
 reason = "ROOT-APPLY.md stage 1 inventories nine exact upgrade leftovers for deliberate per-file review; audit is read-only, not a merge or deletion. Do not replace generated resolver, mirror, boot or TPM state blindly."
 
 [[pending_action]]
 paths = ["/etc/NetworkManager/system-connections", "/etc/audit/plugins.d", "/etc/cni/net.d", "/etc/credstore", "/etc/credstore.encrypted", "/etc/cryptsetup-keys.d", "/etc/cups/ssl", "/etc/pacman.d/gnupg/crls.d", "/etc/pacman.d/gnupg/openpgp-revocs.d", "/etc/pacman.d/gnupg/private-keys-v1.d", "/etc/polkit-1/rules.d", "/etc/sudoers.d"]
 owner = "scripts/apply-host-system"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --audit"
+command = "cd <private:mount-path>/worktrees/files-live && sudo scripts/apply-host-system --audit"
 reason = "ROOT-APPLY.md stage 1 closes permission-limited inventory gaps without printing credential values; unreadable paths remain unknown until audited."
 
 [[user]]

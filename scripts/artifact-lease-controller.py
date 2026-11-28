@@ -11,6 +11,8 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
 ADB = str(Path.home() / 'android/sdk/platform-tools/adb')
 SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
        '-o', 'ConnectTimeout=8', '-o', 'ConnectionAttempts=1',
@@ -93,7 +95,9 @@ done
             'would_reap_bytes': 0, 'inventory': raw.splitlines()[1:]}
 
 
-def execute(name, node, apply, enroll, source):
+def execute(name, node, apply, enroll, source, role=None):
+    """name is the node's lease identity (its host name); role picks its roots."""
+    role = role or name
     if node['transport'] == 'adb':
         try:
             native = native_inventory(node, apply)
@@ -108,15 +112,16 @@ def execute(name, node, apply, enroll, source):
                 'complete': all(part.get('availability') != 'unavailable' for part in (guest, native)),
                 'would_reap_bytes': native['would_reap_bytes'] + guest['would_reap_bytes']}
     # Keep receipts on each node; ship core and its existing #63 classifier together.
-    wrapper = '''import contextlib,getpass,io,json,pathlib,socket,sys,tempfile
+    wrapper = '''import contextlib,getpass,io,json,os,pathlib,socket,sys,tempfile
 expected=json.loads(sys.argv[1])
+os.environ.update(expected['env'])
 assert socket.gethostname()==expected['hostname'] and getpass.getuser()==expected['user'], 'identity mismatch'
 payload=json.loads(sys.stdin.read())
 output=pathlib.Path.home()/'.local/state/artifact-leases/core'/expected['name']
 with tempfile.TemporaryDirectory(prefix='artifact-lease-source-') as tmp:
  for name,source in payload.items(): (pathlib.Path(tmp)/name).write_text(source)
  core=str(pathlib.Path(tmp)/'artifact-leases.py')
- sys.argv=[core,'--node',expected['name'],'--output',str(output)]+expected['flags']
+ sys.argv=[core,'--node',expected['name'],'--role',expected['role'],'--output',str(output)]+expected['flags']
  scope={'__name__':'__main__','__file__':core}
  with contextlib.redirect_stdout(io.StringIO()):
   try: exec(compile(payload['artifact-leases.py'],core,'exec'),scope)
@@ -124,7 +129,10 @@ with tempfile.TemporaryDirectory(prefix='artifact-lease-source-') as tmp:
    if e.code not in (None,0): raise
  print((output/'report.json').read_text())
 '''
-    expected = {**node, 'name': name, 'flags': (['--apply'] if apply else []) + (['--enroll'] if enroll else [])}
+    # The node's roots are built from these; the remote side has no local config.
+    env = {key: private_overlay.get(key) for key in ('ZER0_STORAGE_ROOT', 'FLEET_JOB_USER') if private_overlay.get(key)}
+    expected = {**node, 'name': name, 'role': role, 'env': env,
+                'flags': (['--apply'] if apply else []) + (['--enroll'] if enroll else [])}
     args = ['python3', '-c', wrapper, json.dumps(expected)]
     if node['transport'] == 'ssh':
         # The shell owns its worker and tears it down on disconnect or timeout.
@@ -138,13 +146,13 @@ with tempfile.TemporaryDirectory(prefix='artifact-lease-source-') as tmp:
 
 def pressure(node):
     if node['transport'] == 'local':
-        st = os.statvfs(node['pressure_path'])
+        st = os.statvfs(os.path.expanduser(node['pressure_path']))
         return st.f_bavail * 100 / st.f_blocks
     if node['transport'] == 'ssh':
         command = "python3 -c " + shlex.quote(
             'import os,socket,getpass; assert socket.gethostname()==' + repr(node['hostname']) +
             ' and getpass.getuser()==' + repr(node['user']) +
-            '; s=os.statvfs(' + repr(node['pressure_path']) + '); print(s.f_bavail*100/s.f_blocks)')
+            '; s=os.statvfs(os.path.expanduser(' + repr(node['pressure_path']) + ')); print(s.f_bavail*100/s.f_blocks)')
         return float(run(SSH + [node['host'], command]))
     serial = native_transport(node)
     rows = run([ADB, '-s', serial, 'shell', 'df -Pk /data/local/tmp']).splitlines()
@@ -159,7 +167,7 @@ def main():
     p.add_argument('--apply', action='store_true')
     p.add_argument('--enroll', action='store_true')
     p.add_argument('--monitor', action='store_true')
-    p.add_argument('--node', choices=['groot', 'mbp', 's22', 's25'], action='append')
+    p.add_argument('--node', action='append', help='a role (desktop, laptop, s22, s25) or a node host name')
     a = p.parse_args()
     if not a.output.is_absolute():
         p.error('--output must be absolute')
@@ -170,8 +178,15 @@ def main():
         except BlockingIOError: return 0
         source = (ROOT / 'scripts/artifact-leases.py').read_text()
         failed = False
-        for name, node in config['nodes'].items():
-            if a.node and name not in a.node:
+        for role, node in config['nodes'].items():
+            # Host names, users and guest addresses are ${KEY} references into .env.local.
+            try:
+                node = private_overlay.expand_tree(node)
+            except private_overlay.PrivateOverlayError as exc:
+                raise SystemExit(f'artifact-lease-controller: {role}: {exc}')
+            # Desktop and laptop run, report and lease under their host names; phones by role.
+            name = node.get('hostname', role)
+            if a.node and not {role, name} & set(a.node):
                 continue
             state = a.output / (name + '.last-run')
             try:
@@ -188,7 +203,7 @@ def main():
                 pressured = free is not None and free < config['pressure_free_percent']
                 if a.monitor and free is not None and not due and not pressured:
                     continue
-                result = execute(name, node, a.apply, a.enroll, source)
+                result = execute(name, node, a.apply, a.enroll, source, role)
                 if result.get('complete') is False:
                     failed = True
                 result['controller'] = {'node': name, 'free_percent': free, 'pressure': pressured,

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install build toolchains on a Linux fleet worker so host-lane jobs (`fleet run`,
-# `fleet-build`) can build our stacks there instead of on groot. Idempotent: a
+# `fleet-build`) can build our stacks there instead of on the desktop. Idempotent: a
 # package or SDK component is installed only when it is missing, the env file is
 # written only when it changes, and a run with nothing to do prints "no changes".
 # Run as root ON the node (`scripts/fleet toolchain <node>` copies and runs it).
@@ -10,7 +10,7 @@
 #
 # What it puts where (all on the node's own disk, root-owned, read-only for jobs).
 # Pinned release tarballs, not pacman: `pacman -S` on a worker with a stale sync db
-# 404s, and a full `-Syu` (476 pending on mbp) is not a side effect of adding a JDK.
+# 404s, and a full `-Syu` (476 pending on the laptop) is not a side effect of adding a JDK.
 #   jdk17, jdk21  Eclipse Temurin  /opt/fleet/jdk-17, /opt/fleet/jdk-21  (Adoptium sha256)
 #   bun           oven-sh release  /opt/fleet/bun/bun                    (GitHub sha256)
 #   android-sdk   /opt/android-sdk: cmdline-tools pinned by Google's own sha1
@@ -93,7 +93,7 @@ tc_android_sdk() {
   done
   [ ${#missing[@]} -eq 0 ] && return 0
   if [ "$MODE" = check ]; then MISSING+=("${missing[@]/#/android-sdk:}"); return 0; fi
-  # Licenses are Google's standard SDK terms; the owner already accepts them on groot.
+  # Licenses are Google's standard SDK terms; the owner already accepts them on the desktop.
   yes | JAVA_HOME=$java "$sm" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
   JAVA_HOME=$java "$sm" --sdk_root="$SDK" "${missing[@]}" | grep -vE '^\[=*' || true
   for p in "${missing[@]}"; do

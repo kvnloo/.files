@@ -14,6 +14,9 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+# Reserved example tailnet addresses (fixture overlay), also under plain `unittest`.
+os.environ.setdefault('DOTFILES_LOCAL_ENV', str(ROOT / '.env.example'))
+os.environ.setdefault('DOTFILES_LOCAL_HOSTS', str(ROOT / 'config/hosts.example.yaml'))
 steward = importlib.machinery.SourceFileLoader('fleet_steward_tested', str(ROOT / 'scripts/fleet-steward')).load_module()
 
 
@@ -25,10 +28,10 @@ class Steward(unittest.TestCase):
         (self.state / 'runs').mkdir()
         (self.state / 'health').mkdir()
         self.registry = {'defaults': {'health': {'min_mem_available_mb': 1024, 'min_disk_free_gb': 15}},
-                         'nodes': {'mbp': {'tailnet_ip': '100.78.215.21', 'ssh_port': 2222}}}
+                         'nodes': {'laptop': {'tailnet_ip': '100.64.0.11', 'ssh_port': 2222}}}
         self.errors = []
 
-    def job(self, job='job-a', node='mbp', command='bun test', code=0, metadata=None, body='', filename=None):
+    def job(self, job='job-a', node='laptop', command='bun test', code=0, metadata=None, body='', filename=None):
         path = self.state / 'runs' / (filename or f'{job}-{node}.log')
         text = f'# fleet job {job} node={node} cmd={command}\n'
         if metadata is not None:
@@ -69,23 +72,23 @@ class Steward(unittest.TestCase):
         self.assertEqual(row['queue_wait_scope'], 'admission_probe_source_staging')
         self.assertEqual(row['provenance']['runtime_scope']['status'], 'observed')
         self.assertEqual(row['provenance']['queue_wait_s']['status'], 'derived_explicit_timestamps')
-        self.assertEqual(row['sources'][0]['sha256'], steward.hashlib.sha256((self.state / 'runs/job-a-mbp.log').read_bytes()).hexdigest())
+        self.assertEqual(row['sources'][0]['sha256'], steward.hashlib.sha256((self.state / 'runs/job-a-laptop.log').read_bytes()).hexdigest())
 
     def test_nearest_prior_health_not_future_or_stale(self):
         self.job(metadata={'started_ts': 1000})
-        self.health([{'node': 'mbp', 'ts': 699, 'probe': {'max_temp_c': 40}},
-                     {'node': 'mbp', 'ts': 900, 'probe': {'max_temp_c': 70, 'mem_available_mb': 4000}},
-                     {'node': 'mbp', 'ts': 1001, 'probe': {'max_temp_c': 99}}])
+        self.health([{'node': 'laptop', 'ts': 699, 'probe': {'max_temp_c': 40}},
+                     {'node': 'laptop', 'ts': 900, 'probe': {'max_temp_c': 70, 'mem_available_mb': 4000}},
+                     {'node': 'laptop', 'ts': 1001, 'probe': {'max_temp_c': 99}}])
         row = steward.ledger(self.state, self.errors)[0]
         self.assertEqual(row['probe_temp_c'], 70)
         self.assertEqual(row['probe_mem_available_mb'], 4000)
         self.assertEqual(row['provenance']['health']['age_s'], 100)
-        self.health([{'node': 'mbp', 'ts': 699, 'probe': {'max_temp_c': 40}}, {'node': 'mbp', 'ts': 1001}])
+        self.health([{'node': 'laptop', 'ts': 699, 'probe': {'max_temp_c': 40}}, {'node': 'laptop', 'ts': 1001}])
         self.assertIsNone(steward.ledger(self.state, self.errors)[0]['health'])
 
     def test_health_boundary_and_launch_probe_precedence(self):
         self.job(metadata={'queued_ts': 1000, 'probe': {'max_temp_c': 80}})
-        self.health([{'node': 'mbp', 'ts': 700, 'probe': {'max_temp_c': 40}, 'k8s': {'conditions': {'DiskPressure': 'True'}}}])
+        self.health([{'node': 'laptop', 'ts': 700, 'probe': {'max_temp_c': 40}, 'k8s': {'conditions': {'DiskPressure': 'True'}}}])
         row = steward.ledger(self.state, self.errors)[0]
         self.assertEqual(row['probe_temp_c'], 80)
         self.assertEqual(row['k8s']['conditions']['DiskPressure'], 'True')
@@ -93,13 +96,13 @@ class Steward(unittest.TestCase):
 
     def test_full_snapshot_wins_over_legacy_history(self):
         self.job(metadata={'started_ts': 1000})
-        self.health([{'node': 'mbp', 'ts': 950, 'healthy': True}])
-        (self.state / 'health/mbp.json').write_text(json.dumps({'node': 'mbp', 'ts': 950, 'healthy': True, 'probe': {'max_temp_c': 55}}))
+        self.health([{'node': 'laptop', 'ts': 950, 'healthy': True}])
+        (self.state / 'health/laptop.json').write_text(json.dumps({'node': 'laptop', 'ts': 950, 'healthy': True, 'probe': {'max_temp_c': 55}}))
         self.assertEqual(steward.ledger(self.state, self.errors)[0]['probe_temp_c'], 55)
 
     def test_missing_health_not_fabricated_from_state_counter(self):
         self.job(metadata={'started_ts': 1000})
-        (self.state / 'health/state.json').write_text('{"mbp":{"bad":4,"paused":true}}')
+        (self.state / 'health/state.json').write_text('{"laptop":{"bad":4,"paused":true}}')
         row = steward.ledger(self.state, self.errors)[0]
         self.assertIsNone(row['health'])
         self.assertIsNone(row['k8s'])
@@ -142,7 +145,7 @@ class Steward(unittest.TestCase):
         tools = [f for f in findings if f['kind'] == 'toolchain']
         self.assertEqual(len(tools), 1)
         self.assertEqual(tools[0]['sample_ids'], ['a0', 'a1'])
-        self.assertIn('mbp/pnpm', tools[0]['claim'])
+        self.assertIn('laptop/pnpm', tools[0]['claim'])
 
     def test_single_corepack_missing_is_observation_not_repeated_pattern(self):
         row = self.row(job='corepack-once', command='corepack pnpm test', code=127,
@@ -151,7 +154,7 @@ class Steward(unittest.TestCase):
         missing = next(f for f in findings if f['kind'] == 'missing_tool_observation')
         self.assertEqual(missing['status'], 'observation')
         self.assertEqual(missing['sample_ids'], ['corepack-once'])
-        self.assertIn('mbp/corepack', missing['claim'])
+        self.assertIn('laptop/corepack', missing['claim'])
         self.assertFalse(any(f['kind'] == 'toolchain' for f in findings))
 
     def test_137_never_asserts_oom_or_production_floor_for_synthetic_probe(self):
@@ -218,10 +221,10 @@ class Steward(unittest.TestCase):
 
     def test_pressure_joins_prior_events_only_and_preserves_headroom(self):
         self.job(metadata={'started_ts': 1000})
-        self.health([{'node': 'mbp', 'ts': 990, 'probe': {'mem_available_mb': 5000, 'disk_lane': {'free_gb': 40}},
+        self.health([{'node': 'laptop', 'ts': 990, 'probe': {'mem_available_mb': 5000, 'disk_lane': {'free_gb': 40}},
                       'k8s': {'conditions': {'DiskPressure': 'True'}}}])
-        events = {'observed_ts': 995, 'events': [{'node': 'mbp', 'reason': 'Evicted', 'lastTimestamp': 990},
-                                              {'node': 'mbp', 'reason': 'Future', 'lastTimestamp': 1001}]}
+        events = {'observed_ts': 995, 'events': [{'node': 'laptop', 'reason': 'Evicted', 'lastTimestamp': 990},
+                                              {'node': 'laptop', 'reason': 'Future', 'lastTimestamp': 1001}]}
         (self.state / 'health/k8s-events.json').write_text(json.dumps(events))
         rows = steward.ledger(self.state, self.errors)
         self.assertEqual(len(rows[0]['events']), 1)
@@ -235,7 +238,7 @@ class Steward(unittest.TestCase):
 
     def test_legacy_health_reason_retains_pressure_without_k8s_snapshot(self):
         self.job(metadata={'started_ts': 1000})
-        self.health([{'node': 'mbp', 'ts': 990, 'healthy': False, 'reasons': ['k8s DiskPressure']}])
+        self.health([{'node': 'laptop', 'ts': 990, 'healthy': False, 'reasons': ['k8s DiskPressure']}])
         rows = steward.ledger(self.state, self.errors)
         self.assertIsNone(rows[0]['k8s'])
         findings, _ = steward.analyze(rows, self.registry)
@@ -247,8 +250,8 @@ class Steward(unittest.TestCase):
         self.assertIsNone(sample['all_observed_disks_above_health_floor'])
 
     def test_standalone_pressure_without_jobs_has_health_evidence_not_job_ids(self):
-        self.health([{'node': 'mbp', 'ts': 1000, 'reasons': ['k8s DiskPressure'], 'action': 'cordoned'},
-                     {'node': 'mbp', 'ts': 1100, 'reasons': ['k8s DiskPressure'], 'action': 'none'}])
+        self.health([{'node': 'laptop', 'ts': 1000, 'reasons': ['k8s DiskPressure'], 'action': 'cordoned'},
+                     {'node': 'laptop', 'ts': 1100, 'reasons': ['k8s DiskPressure'], 'action': 'none'}])
         observations = steward.load_health(self.state, self.errors)
         rows = steward.ledger(self.state, self.errors, observations)
         self.assertEqual(rows, [])
@@ -257,7 +260,7 @@ class Steward(unittest.TestCase):
         self.assertEqual(finding['sample_ids'], [])
         self.assertEqual(finding['job_sample_count'], 0)
         self.assertEqual(finding['health_sample_count'], 2)
-        self.assertEqual(finding['details']['samples'][0]['node'], 'mbp')
+        self.assertEqual(finding['details']['samples'][0]['node'], 'laptop')
         self.assertEqual(finding['details']['samples'][0]['ts'], 1000)
         self.assertIsNone(finding['details']['samples'][0]['mem_available_mb'])
         self.assertIsNone(finding['details']['samples'][0]['disk'])
@@ -268,11 +271,11 @@ class Steward(unittest.TestCase):
         self.assertEqual(lesson['repos'], ['*'])
         self.assertNotIn('job_id', lesson['evidence'][0])
         text = steward.report(rows, findings, parameters, [], {'status': 'dry_run'})
-        self.assertIn('health node=mbp ts=1000', text)
+        self.assertIn('health node=laptop ts=1000', text)
         self.assertNotIn('  Sample IDs:', text)
 
     def test_cli_analyzes_health_even_without_jobs(self):
-        self.health([{'node': 'mbp', 'ts': 1000, 'reasons': ['k8s DiskPressure'], 'action': 'cordoned'}])
+        self.health([{'node': 'laptop', 'ts': 1000, 'reasons': ['k8s DiskPressure'], 'action': 'cordoned'}])
         (self.state / 'registry.json').write_text(json.dumps(self.registry))
         capacity = types.SimpleNamespace(export_capacity=lambda state, output: None)
         with patch.dict(sys.modules, {'fleet_steward_capacity': capacity}), \
@@ -373,19 +376,33 @@ class Steward(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(steward.main(['--state', str(self.state), '--output', str(self.state / 'elsewhere')]), 75)
 
+    def test_registry_export_gains_private_address_from_overlay(self):
+        path = self.state / 'registry.json'
+        path.write_text(json.dumps({'nodes': {'laptop': {'ssh_port': 2222}}}))
+        registry = steward.read_registry(path, self.errors)
+        self.assertEqual(registry['nodes']['laptop']['tailnet_ip'], '100.64.0.11')
+        self.assertEqual(self.errors, [])
+
+    def test_prune_holds_without_private_address(self):
+        del self.registry['nodes']['laptop']['tailnet_ip']
+        with patch.object(steward.subprocess, 'run', side_effect=AssertionError('must not SSH')):
+            result = steward.cache_action(self.registry, True)
+        self.assertEqual(result['status'], 'held')
+        self.assertIn('private overlay', result['reason'])
+
     def test_prune_fails_closed_without_registry_or_wrong_user(self):
         with patch.object(steward.subprocess, 'run', side_effect=AssertionError('must not SSH')):
             self.assertEqual(steward.cache_action({}, True)['status'], 'held')
-            self.registry['nodes']['mbp']['ssh_user'] = 'root'
+            self.registry['nodes']['laptop']['ssh_user'] = 'root'
             self.assertEqual(steward.cache_action(self.registry, True)['status'], 'held')
 
-    def test_prune_targets_only_fixed_mbp_agentjob_paths(self):
+    def test_prune_targets_only_fixed_job_user_cache_paths(self):
         completed = types.SimpleNamespace(returncode=0, stdout='{"status":"held","reason":"disk sufficient"}')
         with patch.object(steward.subprocess, 'run', return_value=completed) as run:
             result = steward.cache_action(self.registry, True)
         self.assertEqual(result['status'], 'held')
         args = run.call_args.args[0]
-        self.assertIn('agentjob@100.78.215.21', args)
+        self.assertIn('agentjob@100.64.0.11', args)  # FLEET_JOB_USER in .env.example
         self.assertIn('2222', args)
         self.assertIn('/usr/local/bin/fleet-node-probe', args[-1])
         for path in steward.CACHE_PATHS:
@@ -405,9 +422,9 @@ class Steward(unittest.TestCase):
         with patch.object(steward.subprocess, 'check_output', return_value=json.dumps(probe).encode()), \
              patch('time.time', return_value=1000), patch('pathlib.Path', FakePath), \
              patch('shutil.rmtree') as remove, patch('os.getuid', return_value=2000), \
-             patch.object(pwd, 'getpwnam', return_value=types.SimpleNamespace(pw_uid=2000)), \
+             patch.object(pwd, 'getpwnam', return_value=types.SimpleNamespace(pw_uid=2000, pw_dir='/home/user')), \
              patch('shutil.disk_usage', return_value=types.SimpleNamespace(free=1024)), \
-             patch.object(sys, 'argv', ['prune', '15']), contextlib.redirect_stdout(io.StringIO()):
+             patch.object(sys, 'argv', ['prune', '15', 'agentjob']), contextlib.redirect_stdout(io.StringIO()):
             try:
                 exec(steward.PRUNE_PROGRAM, {})
             except SystemExit:
@@ -418,7 +435,8 @@ class Steward(unittest.TestCase):
         for probe in ({'ts': 900, 'disk_lane': {'free_gb': 1}}, {'ts': 1000, 'disk_lane': {'free_gb': 20}},
                       {'ts': 1000}, {'ts': 1000, 'disk_lane': {'free_gb': float('nan')}}):
             self.assertEqual(self.execute_prune_program(probe), [])
-        self.assertEqual(self.execute_prune_program({'ts': 1000, 'disk_lane': {'free_gb': 1}}), list(steward.CACHE_PATHS))
+        self.assertEqual(self.execute_prune_program({'ts': 1000, 'disk_lane': {'free_gb': 1}}),
+                         ['/home/user/' + rel for rel in steward.CACHE_PATHS])
         self.assertEqual(self.execute_prune_program({'ts': 1000, 'disk_lane': {'free_gb': 1}}, symlink=True), [])
 
 

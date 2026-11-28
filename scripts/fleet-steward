@@ -3,7 +3,8 @@
 
 Reads fleet logs and health snapshots without executing their contents. Registry
 facts are optional JSON exported from fleet's existing registry. --apply alone
-permits only fixed agentjob cache pruning on mbp after a fresh remote disk probe.
+permits only fixed job-user ($FLEET_JOB_USER) cache pruning on the laptop after a fresh
+remote disk probe.
 """
 import argparse
 import bisect
@@ -25,10 +26,12 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
 STATE = Path(os.environ.get('FLEET_STATE', Path.home() / '.local/state/fleet'))
 AUTHORITY = 'historical observation; current goal_lock overrides'
-CACHE_PATHS = ('/home/agentjob/.cache/uv', '/home/agentjob/.npm/_cacache',
-               '/home/agentjob/.bun/install/cache', '/home/agentjob/.cache/go-build')
+# Relative to the job user's home on the laptop.
+CACHE_PATHS = ('.cache/uv', '.npm/_cacache', '.bun/install/cache', '.cache/go-build')
 HEADER = re.compile(r'^# fleet job (\S+) node=(\S+) cmd=(.*)$')
 ID_TIME = re.compile(r'^(\d{8}-\d{6})(?:-|$)')
 
@@ -90,7 +93,12 @@ def read_registry(path, errors):
     if not isinstance(registry.get('nodes'), dict):
         errors.append(f'{path}: expected fleet registry object with nodes mapping')
         return {}
-    return registry
+    # Tailnet addresses live only in the untracked config/hosts.local.yaml (never in exports).
+    try:
+        return private_overlay.merge_registry(registry, strict=False)
+    except private_overlay.PrivateOverlayError as exc:
+        errors.append(f'private overlay: {exc}')
+        return registry
 
 
 def node_settings(registry, node, section):
@@ -623,11 +631,12 @@ ts=p.get('ts'); d=p.get('disk_lane') or {}; free=d.get('free_gb')
 valid=lambda x:isinstance(x,(int,float)) and not isinstance(x,bool) and math.isfinite(x)
 if not valid(ts) or abs(time.time()-ts)>60 or not valid(free) or not 0<=free<threshold:
  print(json.dumps({'status':'held','reason':'fresh low-disk lane probe required','probe':p})); raise SystemExit(0)
-paths=('/home/agentjob/.cache/uv','/home/agentjob/.npm/_cacache','/home/agentjob/.bun/install/cache','/home/agentjob/.cache/go-build')
-if __import__('os').getuid()!=__import__('pwd').getpwnam('agentjob').pw_uid:
- raise SystemExit('requires agentjob')
+user=__import__('sys').argv[2]; home=__import__('pwd').getpwnam(user).pw_dir
+paths=[home+'/'+rel for rel in ('.cache/uv','.npm/_cacache','.bun/install/cache','.cache/go-build')]
+if __import__('os').getuid()!=__import__('pwd').getpwnam(user).pw_uid:
+ raise SystemExit('requires '+user)
 removed=[]
-before_free_bytes=shutil.disk_usage('/home/agentjob').free
+before_free_bytes=shutil.disk_usage(home).free
 for raw in paths:
  path=pathlib.Path(raw)
  if path.resolve()!=path or path.is_symlink():
@@ -635,32 +644,39 @@ for raw in paths:
 for raw in paths:
  path=pathlib.Path(raw)
  if path.is_dir(): shutil.rmtree(path); removed.append(raw)
-after_free_bytes=shutil.disk_usage('/home/agentjob').free
+after_free_bytes=shutil.disk_usage(home).free
 print(json.dumps({'status':'applied','removed':removed,'probe':p,'before_free_bytes':before_free_bytes,
  'after_free_bytes':after_free_bytes,'physical_free_delta_bytes':after_free_bytes-before_free_bytes}))
 '''
 
 
 def cache_action(registry, apply=False):
-    planned = {'status': 'dry_run', 'node': 'mbp', 'user': 'agentjob', 'paths': list(CACHE_PATHS),
+    # The registry export keys nodes by runtime name (the laptop's host name) or by role.
+    laptop = private_overlay.get('FLEET_LAPTOP_HOST') or 'laptop'
+    user = private_overlay.get('FLEET_JOB_USER')
+    planned = {'status': 'dry_run', 'node': laptop, 'user': user,
+               'paths': [f'~{user}/{rel}' for rel in CACHE_PATHS],
                'condition': 'fresh remote probe <=60s and disk_lane.free_gb below registry min_disk_free_gb'}
     if not apply:
         return planned
-    node = registry.get('nodes', {}).get('mbp', {})
-    threshold = number(node_settings(registry, 'mbp', 'health').get('min_disk_free_gb'))
-    if threshold is None or threshold <= 0 or node.get('ssh_user', 'agentjob') != 'agentjob':
-        return {'status': 'held', 'reason': 'mbp agentjob registry and disk threshold required'}
+    nodes = registry.get('nodes', {})
+    name = laptop if laptop in nodes else 'laptop'
+    node = nodes.get(name, {})
+    threshold = number(node_settings(registry, name, 'health').get('min_disk_free_gb'))
+    if not user or threshold is None or threshold <= 0 or node.get('ssh_user', user) != user:
+        return {'status': 'held', 'reason': 'laptop job-user registry, FLEET_JOB_USER and disk threshold required'}
     try:
         host = str(ipaddress.ip_address(node.get('tailnet_ip', '')))
         port = int(node.get('ssh_port', 22))
         if not 1 <= port <= 65535:
             raise ValueError('bad port')
     except ValueError:
-        return {'status': 'held', 'reason': 'valid mbp registry address and port required'}
-    remote = 'python3 -c ' + shlex.quote(PRUNE_PROGRAM) + ' ' + shlex.quote(str(threshold))
+        return {'status': 'held', 'reason': 'valid laptop registry address and port required '
+                '(tailnet_ip comes from the private overlay config/hosts.local.yaml)'}
+    remote = 'python3 -c ' + shlex.quote(PRUNE_PROGRAM) + ' ' + shlex.quote(str(threshold)) + ' ' + shlex.quote(user)
     command = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'IdentitiesOnly=yes',
                '-i', os.environ.get('FLEET_SSH_KEY', str(Path.home() / '.ssh/id_ed25519')),
-               '-p', str(port), f'agentjob@{host}', remote]
+               '-p', str(port), f'{user}@{host}', remote]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=120)
         if result.returncode:
@@ -693,7 +709,7 @@ def main(argv=None):
     parser.add_argument('--registry', type=Path, help='JSON facts exported from existing fleet registry; default STATE/registry.json')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--dry-run', action='store_true', help='default; reports only, never probes or mutates nodes')
-    mode.add_argument('--apply', action='store_true', help='only fixed mbp agentjob cache pruning after fresh low disk probe')
+    mode.add_argument('--apply', action='store_true', help='only fixed laptop job-user cache pruning after fresh low disk probe')
     args = parser.parse_args(argv)
     output = args.output or args.state / 'steward'
     output.mkdir(parents=True, exist_ok=True)

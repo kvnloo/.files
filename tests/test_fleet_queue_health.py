@@ -55,12 +55,12 @@ class QueueHealthTests(unittest.TestCase):
     def test_cordon_holds_both_and_ready_restores_owned(self):
         api = API()
         api.node["spec"]["unschedulable"] = True
-        reconcile(api)
+        reconcile(api, 'laptop')
         self.assertPolicies(api, "Hold")
         for queue in api.queues.values():
             self.assertEqual(queue["metadata"]["annotations"][OWNER], OWNED)
         api.node["spec"]["unschedulable"] = False
-        reconcile(api)
+        reconcile(api, 'laptop')
         self.assertPolicies(api, "None")
         for queue in api.queues.values():
             self.assertNotIn(OWNER, queue["metadata"]["annotations"])
@@ -77,7 +77,7 @@ class QueueHealthTests(unittest.TestCase):
                     for condition in api.node["status"]["conditions"]:
                         if condition["type"] == kind:
                             condition["status"] = "False" if kind == "Ready" else "True"
-                reconcile(api)
+                reconcile(api, 'laptop')
                 self.assertPolicies(api, "Hold")
 
     def test_unowned_policies_never_changed(self):
@@ -86,17 +86,17 @@ class QueueHealthTests(unittest.TestCase):
                 api = API()
                 for queue in api.queues.values():
                     queue["spec"]["stopPolicy"] = policy
-                reconcile(api, unhealthy=blocked)
+                reconcile(api, 'laptop', unhealthy=blocked)
                 self.assertPolicies(api, policy)
                 self.assertEqual(api.writes, [])
 
     def test_operator_drain_revokes_ownership_without_override(self):
         api = API()
-        reconcile(api, unhealthy=True)
+        reconcile(api, 'laptop', unhealthy=True)
         for queue in api.queues.values():
             queue["spec"]["stopPolicy"] = "HoldAndDrain"
         for blocked in (True, False):
-            reconcile(api, unhealthy=blocked)
+            reconcile(api, 'laptop', unhealthy=blocked)
             self.assertPolicies(api, "HoldAndDrain")
         for queue in api.queues.values():
             self.assertNotIn(OWNER, queue["metadata"]["annotations"])
@@ -105,31 +105,31 @@ class QueueHealthTests(unittest.TestCase):
         api = API()
         api.fail = ("patch", "clusterqueue", "lanes")
         with self.assertRaisesRegex(RuntimeError, "lanes"):
-            reconcile(api, unhealthy=True)
+            reconcile(api, 'laptop', unhealthy=True)
         self.assertEqual(api.queues["bench-lanes"]["spec"]["stopPolicy"], "Hold")
         self.assertEqual(api.queues["lanes"]["spec"]["stopPolicy"], "None")
 
     def test_node_api_failure_never_releases_owned_hold(self):
         api = API()
-        reconcile(api, unhealthy=True)
-        api.fail = ("get", "node", "mbp")
+        reconcile(api, 'laptop', unhealthy=True)
+        api.fail = ("get", "node", "laptop")
         with self.assertRaisesRegex(RuntimeError, "node health unavailable"):
-            reconcile(api)
+            reconcile(api, 'laptop')
         self.assertPolicies(api, "Hold")
 
     def test_node_read_failure_closes_admission_where_api_allows(self):
         api = API()
-        api.fail = ("get", "node", "mbp")
+        api.fail = ("get", "node", "laptop")
         with self.assertRaisesRegex(RuntimeError, "node health unavailable"):
-            reconcile(api)
+            reconcile(api, 'laptop')
         self.assertPolicies(api, "Hold")
 
     def test_operator_takes_over_existing_guard_hold(self):
         api = API()
-        reconcile(api, unhealthy=True)
+        reconcile(api, 'laptop', unhealthy=True)
         for queue in api.queues.values():
             del queue["metadata"]["annotations"][OWNER]
-        reconcile(api)
+        reconcile(api, 'laptop')
         self.assertPolicies(api, "Hold")
 
     def test_owned_uncordon_requires_fresh_ready_no_pressure_or_other_taints(self):
@@ -137,7 +137,7 @@ class QueueHealthTests(unittest.TestCase):
         api.node["metadata"] = {"annotations": {"z0.dev/cordoned-by": "fleet-health"}}
         api.node["spec"] = {"unschedulable": True, "taints": [
             {"key": "node.kubernetes.io/unschedulable", "effect": "NoSchedule"}]}
-        self.assertTrue(recovery_ready(api))
+        self.assertTrue(recovery_ready(api, 'laptop'))
         baseline = copy.deepcopy(api.node)
         for kind in ("DiskPressure", "MemoryPressure", "PIDPressure", "Ready", "taint", "owner"):
             with self.subTest(kind=kind):
@@ -150,18 +150,18 @@ class QueueHealthTests(unittest.TestCase):
                     for condition in api.node["status"]["conditions"]:
                         if condition["type"] == kind:
                             condition["status"] = "False" if kind == "Ready" else "True"
-                self.assertFalse(recovery_ready(api))
+                self.assertFalse(recovery_ready(api, 'laptop'))
 
     def test_unrelated_annotations_survive_and_writes_are_conditional(self):
         api = API()
         for queue in api.queues.values():
             queue["metadata"]["annotations"] = {"operator": "keep"}
-        reconcile(api, unhealthy=True)
-        reconcile(api, unhealthy=True)
+        reconcile(api, 'laptop', unhealthy=True)
+        reconcile(api, 'laptop', unhealthy=True)
         self.assertEqual(len(api.writes), 2)
         for _, patch in api.writes:
             self.assertEqual(patch[0], {"op": "test", "path": "/metadata/resourceVersion", "value": "1"})
-        reconcile(api)
+        reconcile(api, 'laptop')
         for queue in api.queues.values():
             self.assertEqual(queue["metadata"]["annotations"], {"operator": "keep"})
 

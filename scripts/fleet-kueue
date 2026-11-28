@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trusted MBP host-toolchain jobs, admitted and bounded by Kubernetes/Kueue."""
+"""Trusted laptop host-toolchain jobs, admitted and bounded by Kubernetes/Kueue."""
 import argparse
 from datetime import datetime
 import json
@@ -47,17 +47,17 @@ def save_receipt(path, value):
     os.replace(temporary, path)
 
 
-def blocked_worker(kube, queue_name):
+def blocked_worker(kube, queue_name, node_name):
     queue = json.loads(checked(kube + ['get', 'clusterqueue', queue_name, '-o', 'json'],
                                capture_output=True).stdout)
     if queue.get('spec', {}).get('stopPolicy', 'None') != 'None':
-        return 'MBP queue is held'
+        return 'laptop queue is held'
     if any(c['type'] == 'Active' and c['status'] == 'False'
            for c in queue.get('status', {}).get('conditions', [])):
-        return 'MBP queue is inactive'
-    node = json.loads(checked(kube + ['get', 'node', 'mbp', '-o', 'json'],
+        return 'laptop queue is inactive'
+    node = json.loads(checked(kube + ['get', 'node', node_name, '-o', 'json'],
                               capture_output=True).stdout)
-    return 'MBP node is not schedulable' if node_blocked(node) else None
+    return 'laptop node is not schedulable' if node_blocked(node) else None
 
 
 def terminal_events(kube, name, pods):
@@ -159,7 +159,8 @@ def main():
 
     name = args.attach or 'fleet-mbp-' + uuid.uuid4().hex[:16]
     fleet = runpy.run_path(str(Path(__file__).resolve().with_name('fleet')))
-    node = fleet['registry']()[1]['mbp']
+    nodes = fleet['registry']()[1]
+    node = nodes[fleet['resolve'](nodes, 'laptop')]
     ssh = fleet['ssh_cmd'](node)
     def remote(script):
         # The login shell can be fish with functions shadowing rm. Always run
@@ -171,7 +172,7 @@ def main():
     home, uid, gid = info[-3:]
     uid, gid = int(uid), int(gid)
     if uid == 0:
-        parser.error('MBP SSH account must not be root')
+        parser.error('laptop SSH account must not be root')
     stage = f'{home}/.local/state/fleet/kueue/{name}'
     qstage = shlex.quote(stage)
     queue = json.loads(checked(kube + ['get', 'clusterqueue', 'lanes', '-o', 'json'], capture_output=True).stdout)
@@ -185,7 +186,7 @@ def main():
                                   'G': 1000**3, 'T': 1000**4, 'Ki': 1024,
                                   'Mi': 1024**2, 'Gi': 1024**3, 'Ti': 1024**4}[match[2] or '']
     if not args.attach and (memory > quantity(quotas['memory']) or float(args.cpus) > quantity(quotas['cpu'])):
-        print(f'fleet: request exceeds MBP lane quota {quotas}; lower --mem/--cpus (exit 75)', file=sys.stderr)
+        print(f'fleet: request exceeds laptop lane quota {quotas}; lower --mem/--cpus (exit 75)', file=sys.stderr)
         return 75
     priority = workload_class(args.priority_class, args.cmd, args.cpus, quantity(quotas['cpu']))
     if priority == 'bench' and not args.checkpoint_safe:
@@ -233,7 +234,7 @@ def main():
     def submit():
         nonlocal created
         checked(remote(f'mkdir -p {qstage}/src {qstage}/tmp && chmod 700 {qstage}'))
-        checked(remote(artifact_lease_command(qstage, name, 'mbp', 'spool', ['exit', 'stdout', 'stderr'])))
+        checked(remote(artifact_lease_command(qstage, name, node['name'], 'spool', ['exit', 'stdout', 'stderr'])))
         src = Path(args.src).resolve()
         source_metadata = None
         if not args.no_src:
@@ -250,7 +251,7 @@ def main():
         mounts = [{'name': 'work', 'mountPath': '/work'}, {'name': 'home', 'mountPath': home}]
         volumes = [{'name': 'work', 'hostPath': {'path': stage, 'type': 'Directory'}},
                    {'name': 'home', 'hostPath': {'path': home, 'type': 'Directory'}}]
-        # Reuse the installed MBP toolchain without a second distro image.
+        # Reuse the installed laptop toolchain without a second distro image.
         # Toolchains are read-only; the host user's HOME retains warm caches.
         for index, path in enumerate(['/usr', '/lib', '/lib64', '/opt', '/etc/fleet', '/etc/ssl']):
             volume = f'toolchain-{index}'
@@ -272,8 +273,8 @@ def main():
             'spec': {'suspend': True, 'backoffLimit': 0, 'activeDeadlineSeconds': args.timeout + (90 if args.host else 0),
                      'ttlSecondsAfterFinished': 86400, 'template': {'metadata': {'labels': {'fleet-job': name}}, 'spec': {
                          'restartPolicy': 'Never', 'automountServiceAccountToken': False,
-                         'nodeSelector': {'kubernetes.io/hostname': 'mbp'},
-                         'hostname': 'mbp',
+                         'nodeSelector': {'kubernetes.io/hostname': node['name']},
+                         'hostname': node['name'],
                          'securityContext': {'runAsUser': uid, 'runAsGroup': gid, 'runAsNonRoot': True},
                          'containers': [{'name': 'build', 'image': 'busybox:1.37.0',
                              'command': command,
@@ -294,12 +295,12 @@ def main():
         }, indent=2) + '\n')
         checked(kube + ['create', '-f', '-'], input=json.dumps(manifest), text=True)
         created = True
-        print(f'fleet: job {name} -> mbp (Kueue {queue_name}); log {logpath}; stage {stage}', file=sys.stderr, flush=True)
+        print(f'fleet: job {name} -> {node["name"]} (Kueue {queue_name}); log {logpath}; stage {stage}', file=sys.stderr, flush=True)
     try:
         if not args.attach:
             reported_hold = False
             while True:
-                blocked = blocked_worker(kube, queue_name)
+                blocked = blocked_worker(kube, queue_name, node['name'])
                 if blocked:
                     if not reported_hold:
                         print(f'fleet: {blocked}; waiting before source staging', file=sys.stderr, flush=True)
@@ -316,7 +317,7 @@ def main():
                 with submission_lock():
                     # Retention cannot remove referenced caches while the source
                     # stage and its Kubernetes owner are being published.
-                    if blocked_worker(kube, queue_name):
+                    if blocked_worker(kube, queue_name, node['name']):
                         continue
                     submit()
                 break
@@ -479,7 +480,7 @@ def main():
                 evidence['fetch_completed'] = True
                 save_receipt(receipt, evidence)
                 fetch_completed = True
-        print(f'fleet: job {name} on mbp exited {rc}', file=sys.stderr)
+        print(f'fleet: job {name} on {node["name"]} exited {rc}', file=sys.stderr)
         return rc
     except KeyboardInterrupt:
         return detach_code

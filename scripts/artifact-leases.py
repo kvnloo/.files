@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import shutil
+import socket
 import stat
 import subprocess
 import time
@@ -18,14 +19,33 @@ import uuid
 SCHEMA = 'z0.artifact-lease.v1'
 TTL = 7 * 86400
 SIDECAR = '.artifact-lease.json'
-# Roots are policy, not caller-controlled command-line arguments.
+# Roots are policy, not caller-controlled command-line arguments. They are keyed by
+# role and built from the node's own account: its home, ZER0_STORAGE_ROOT (bulk storage;
+# default ~/.local/share/zer0) and FLEET_JOB_USER (the job account). The controller
+# passes both values to remote runs. Without FLEET_JOB_USER that root is left out, so
+# less is reclaimed, never more.
+HOME = str(Path.home())
+STORAGE = os.environ.get('ZER0_STORAGE_ROOT') or HOME + '/.local/share/zer0'
+JOB_USER = os.environ.get('FLEET_JOB_USER')
 ROOTS = {
-    'groot': ['/mnt/zer0models/z0-wt', '/mnt/zer0models/worktrees', '/home/kvn/.local/state/fleet/jobs', '/home/kvn/.local/state/fleet/runs', '/mnt/zer0models/host-offload/home_kvn_.local_state_fleet_runs', '/home/kvn/.omp/wt'],
-    'mbp': ['/home/kvn/.local/state/fleet/kueue', '/home/agentjob/jobs', '/home/kvn/jobs', '/home/kvn/.omp/wt'],
+    'desktop': [STORAGE + '/z0-wt', STORAGE + '/worktrees', HOME + '/.local/state/fleet/jobs', HOME + '/.local/state/fleet/runs',
+                STORAGE + '/host-offload/' + HOME.strip('/').replace('/', '_') + '_.local_state_fleet_runs', HOME + '/.omp/wt'],
+    'laptop': [HOME + '/.local/state/fleet/kueue'] + ([os.path.expanduser('~' + JOB_USER) + '/jobs'] if JOB_USER else [])
+              + [HOME + '/jobs', HOME + '/.omp/wt'],
     's22': ['/root/fleet-jobs', '/root/edge-probe-s22', '/root/slm-opt', '/root/.cache/pip', '/root/.omp/wt'],
     's25': ['/root/fleet-jobs', '/root/edge-probe-s25', '/root/slm-opt', '/root/.cache/pip', '/root/.omp/wt'],
 }
 APPROVALS = Path.home() / '.local/state/artifact-leases/approvals'
+
+
+def desktop_name():
+    """The desktop's lease identity: its host name (worktree enrollment runs there)."""
+    return os.environ.get('FLEET_DESKTOP_HOST') or socket.gethostname()
+
+
+def role_of(args):
+    """Roots come from --role; phones are their own role."""
+    return getattr(args, 'role', None) or args.node
 
 
 def worktree_identity(path, reaper):
@@ -91,7 +111,7 @@ def enroll_approved_worktree(path, owner, provenance, reaper, now=None):
     metadata = path.stat()
     now = time.time() if now is None else now
     lease = dict(schema=SCHEMA, owner=owner, provenance=provenance,
-                 path=str(path), node='groot', kind='worktree',
+                 path=str(path), node=desktop_name(), kind='worktree',
                  created_at=now - 1, ttl=0, expires_at=now,
                  action='archive-then-remove', keep_receipts=[], **identity)
     if not atomic_json(path / SIDECAR, lease, replace=False):
@@ -114,10 +134,10 @@ def worktree_lease_allows(path, reaper, now):
         if not isinstance(lease, dict) or lease.get('kind') != 'worktree':
             return False
         approved = approval_record(path, lease)
-        scope = allowed(path, ROOTS['groot'])
+        scope = allowed(path, ROOTS['desktop'])
         if not scope and not (approved and allowed(path, [str(path.parent)])):
             return False
-        if validate(lease, path, 'groot', now):
+        if validate(lease, path, desktop_name(), now):
             return False
         if lease.get('action') == 'archive-then-remove':
             return bool(approved and worktree_identity(path, reaper) ==
@@ -228,11 +248,11 @@ def backend():
     return module
 
 
-def local_references(node, reaper):
+def local_references(role, reaper):
     """Use #63 classifier, plus strict process visibility and serving registry."""
-    refs, errors = reaper.references() if node == 'groot' else reaper.symlink_references(home=str(Path.home()))
-    # #63's symlink collector returns refs/errors. On non-groot nodes collect
-    # process and unit/config references here without assuming groot services.
+    refs, errors = reaper.references() if role == 'desktop' else reaper.symlink_references(home=str(Path.home()))
+    # #63's symlink collector returns refs/errors. On other nodes collect process
+    # and unit/config references here without assuming the desktop's services.
     for proc in Path('/proc').iterdir():
         if not proc.name.isdigit():
             continue
@@ -287,8 +307,8 @@ def reasons(path, refs):
     return sorted(set(result))
 
 
-def candidates(node):
-    for root_text in ROOTS[node]:
+def candidates(role):
+    for root_text in ROOTS[role]:
         root = Path(root_text)
         if not root.is_dir() or root.is_symlink():
             continue
@@ -348,9 +368,9 @@ def git_payload(path):
     return None
 
 
-def inspect(path, node, refs, errors, now):
+def inspect(path, node, refs, errors, now, role=None):
     row = {'path': str(path), 'bytes': 0, 'eligible': False, 'reasons': []}
-    if not allowed(path, ROOTS[node]):
+    if not allowed(path, ROOTS[role or node]):
         row['reasons'] = ['outside allowlist or symlink']
         return row
     row['bytes'] = size_bytes(path)
@@ -391,7 +411,7 @@ def inventory_report(args, out):
     """Bounded metadata only: never collect HOME references or grant eligibility."""
     rows = []
     # Groot does no descendant traversal; remote size collection is separate.
-    for index, path in enumerate(candidates(args.node)):
+    for index, path in enumerate(candidates(role_of(args))):
         try:
             metadata = path.lstat()
             row = {'path': str(path), 'bytes': None, 'metadata_bytes': metadata.st_blocks * 512,
@@ -421,29 +441,30 @@ def run(args):
     if not args.apply and not args.enroll:
         return inventory_report(args, out)
     lifecycle_lock = None
-    if args.apply and args.node == 'groot':
+    role = role_of(args)
+    if args.apply and role == 'desktop':
         # Serialize with #63's still-active archive-first incident actor.
         reaper.ARCHIVE.mkdir(parents=True, exist_ok=True)
         lifecycle_lock = (reaper.ARCHIVE / '.reaper.lock').open('a')
         fcntl.flock(lifecycle_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     now = time.time()
-    refs, errors = local_references(args.node, reaper)
+    refs, errors = local_references(role, reaper)
     rows = []
     actions = []
-    for path in candidates(args.node):
+    for path in candidates(role):
         if args.enroll and not (path / SIDECAR).exists() and not (path / SIDECAR).is_symlink():
             kind = 'worktree' if git_payload(path) is not None else 'spool' if path.parent.name in {'jobs', 'fleet-jobs'} else 'cache'
             created = atomic_json(path / SIDECAR, {'schema': SCHEMA, 'owner': 'unknown', 'path': str(path), 'node': args.node, 'kind': kind, 'created_at': now, 'ttl': TTL, 'keep_receipts': []}, replace=False)
             if created:
                 actions.append({'event': 'retroleased', 'path': str(path), 'expires_at': now + TTL})
-        rows.append(inspect(path, args.node, refs, errors, now))
+        rows.append(inspect(path, args.node, refs, errors, now, role))
     for row in sorted((row for row in rows if row['eligible']), key=lambda row: row['lease']['created_at'] + row['lease']['ttl']):
         if not args.apply or not row['eligible'] or (out / 'PAUSED').exists():
             continue
         path = Path(row['path'])
         # Refresh every predicate at the point of risk, including lease identity.
-        refs, fresh_errors = local_references(args.node, reaper)
-        fresh = inspect(path, args.node, refs, fresh_errors, time.time())
+        refs, fresh_errors = local_references(role, reaper)
+        fresh = inspect(path, args.node, refs, fresh_errors, time.time(), role)
         if not fresh['eligible'] or fresh.get('lease') != row['lease']:
             actions.append({'event': 'kept_on_refresh', 'path': str(path), 'reasons': fresh['reasons']})
             continue
@@ -453,15 +474,15 @@ def run(args):
         receipt = receipt_copy(path, row['lease'], archive)
         if row['lease']['kind'] == 'worktree':
             gitpath = git_payload(path)
-            gitrow = reaper.inspect(str(gitpath), ROOTS[args.node], refs, time.time())
+            gitrow = reaper.inspect(str(gitpath), ROOTS[role], refs, time.time())
             if gitrow['class'] == 'LIVE':
                 actions.append({'event': 'kept_live_git', 'path': str(path)})
                 continue
             gitarchive = out / 'git-archives'
             gitarchive.mkdir(exist_ok=True)
             reaper.preserve(gitrow, out, gitarchive)
-        refs, fresh_errors = local_references(args.node, reaper)
-        fresh = inspect(path, args.node, refs, fresh_errors, time.time())
+        refs, fresh_errors = local_references(role, reaper)
+        fresh = inspect(path, args.node, refs, fresh_errors, time.time(), role)
         current = path.stat()
         if (out / 'PAUSED').exists() or not fresh['eligible'] or fresh['lease'] != row['lease'] or (current.st_dev, current.st_ino) != (identity.st_dev, identity.st_ino) or tree_identity(path) != content_before:
             actions.append({'event': 'kept_before_remove', 'path': str(path)})
@@ -488,7 +509,7 @@ def run(args):
         actions.append({'event': 'removed', 'path': str(path), 'bytes': row['bytes'], 'receipts': receipt})
         atomic_json(out / 'actions.json', actions)
     filesystems = {}
-    for root in ROOTS[args.node]:
+    for root in ROOTS[role]:
         if Path(root).exists():
             disk = shutil.disk_usage(root)
             filesystems[root] = {'total': disk.total, 'free': disk.free, 'free_percent': 100 * disk.free / disk.total}
@@ -505,7 +526,8 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--node', choices=sorted(ROOTS), required=True)
+    parser.add_argument('--node', required=True, help='lease identity: the host name (phones: s22, s25)')
+    parser.add_argument('--role', choices=sorted(ROOTS), help='which roots to scan (default: --node)')
     parser.add_argument('--output', required=True)
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--enroll', action='store_true', help='retrolease unknown artifacts for seven days from now')

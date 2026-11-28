@@ -10,15 +10,18 @@ import unittest
 from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Reserved example tailnet addresses (fixture overlay), also under plain `unittest`.
+os.environ.setdefault("DOTFILES_LOCAL_ENV", str(ROOT / ".env.example"))
+os.environ.setdefault("DOTFILES_LOCAL_HOSTS", str(ROOT / "config/hosts.example.yaml"))
 sys.path.insert(0, str(ROOT / "scripts"))
 fleet = importlib.machinery.SourceFileLoader('fleet_admission', str(ROOT/'scripts/fleet')).load_module()
 classifier = importlib.machinery.SourceFileLoader('agent_classifier', str(ROOT/'scripts/agent-resource-classify')).load_module()
 
 class Admission(unittest.TestCase):
     def setUp(self):
-        # Exercise the direct Linux admission seam. MBP itself now dispatches
+        # Exercise the direct Linux admission seam. The laptop itself now dispatches
         # through Kueue; it must not be used as a fixture for a retired host lane.
-        self.n = dict(fleet.registry()[1]['mbp'], name='admission-worker')
+        self.n = dict(fleet.registry()[1]['laptop'], name='admission-worker')
         self.args = types.SimpleNamespace(
             node='admission-worker', cls=None, arch=None, tolerate=[], cmd=['true'],
             mem='1G', cpus='1', timeout=60, src=str(ROOT), no_src=True,
@@ -48,8 +51,8 @@ class Admission(unittest.TestCase):
     def test_offline_queues(self):
         self.launch_rejected({'error': 'probe failed'}, {})
 
-    def test_groot_has_no_host_lane(self):
-        self.assertEqual(fleet.eligible(fleet.registry()[1]['groot'], self.args, {}), 'no host lane')
+    def test_desktop_has_no_host_lane(self):
+        self.assertEqual(fleet.eligible(fleet.registry()[1]['desktop'], self.args, {}), 'no host lane')
 
     def test_explicit_paused_node_is_temporary_failure(self):
         self.n['lane_enabled'] = True
@@ -70,8 +73,8 @@ class Admission(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'DISPATCH_MBP_ONLY'):
                 fleet.cmd_run(self.args)
 
-    def test_explicit_mbp_uses_shared_queue_and_propagates_hold(self):
-        self.args.node = 'mbp'
+    def test_explicit_laptop_uses_shared_queue_and_propagates_hold(self):
+        self.args.node = 'laptop'
         with patch.object(fleet, 'probe', side_effect=AssertionError('retired MBP host path')), \
              patch.object(fleet.subprocess, 'run',
                           return_value=types.SimpleNamespace(returncode=75)) as dispatch:
@@ -153,9 +156,9 @@ class Admission(unittest.TestCase):
             self.assertEqual(fleet.tailnet_online(),{})
 
 class PhonePlacement(unittest.TestCase):
-    def test_s25_gates_before_transfer_and_never_falls_back_to_groot(self):
+    def test_s25_gates_before_transfer_and_never_falls_back_to_desktop(self):
         nodes = fleet.registry()[1]
-        nodes = {name: nodes[name] for name in ("omarchy-phone", "groot")}
+        nodes = {name: nodes[name] for name in ("omarchy-phone", "desktop")}
         args = types.SimpleNamespace(
             node=None, cls="phone", arch="arm64", tolerate=["phone"],
             cmd=["true"], mem=None, cpus=None, timeout=60, src=str(ROOT),
@@ -184,7 +187,7 @@ class PhonePlacement(unittest.TestCase):
             self.assertEqual(argv[:4], [sys.executable, str(ROOT/"scripts/fleet-adb"),
                                        "run", "omarchy-phone"])
             self.assertEqual(argv[-2:], ["--", "true"])
-            self.assertNotIn("100.113.138.100", " ".join(argv))
+            self.assertNotIn(fleet.registry()[1]["desktop"]["tailnet_ip"], " ".join(argv))
             self.assertFalse(any("ssh" in value for value in argv))
             # At 2% unplugged the native lane remains usable even with hot,
             # memory-starved guest telemetry: Android owns those resources.

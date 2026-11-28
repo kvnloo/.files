@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Keep the S25's loopback o8 ports (47100 app, 47105 ws) tunneled to groot's o8 serve.
+# Keep the S25's loopback o8 ports (47100 app, 47105 ws) tunneled to the desktop's o8 serve.
 # reuse-checked: hermes-mobile-serve -- tailscale serve breaks o8 mobile (hardcoded ws://127.0.0.1, loopback-only Host gate #4814); adb reverse keeps the phone on true loopback.
 set -u
-SERIAL_WANT="${O8_PHONE_SERIALNO:-R5CY93G2WNH}"
+# shellcheck source=lib/local-env.sh
+. "$(dirname "$(readlink -f "$0")")/lib/local-env.sh"
+SERIAL_WANT="${O8_PHONE_SERIALNO:?set O8_PHONE_SERIALNO (the S25 ro.serialno) in .env.local (see .env.example)}"
 PORTS=(47100 47105)
 for dev in $(adb devices | awk 'NR>1 && $2=="device"{print $1}'); do
   [ "$(adb -s "$dev" shell getprop ro.serialno 2>/dev/null | tr -d '\r')" = "$SERIAL_WANT" ] || continue

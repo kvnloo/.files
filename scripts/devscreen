@@ -2,48 +2,54 @@
 # devscreen: each remote device as a Hyprland hotkey window on its own special
 # workspace (special:devscreen-<device>).
 #
-#   devscreen <s25|s22|mbp> [toggle|show|hide|start|stop|status]   (default: toggle)
+#   devscreen <s25|s22|laptop> [toggle|show|hide|start|stop|status]   (default: toggle)
 #
 #   s25  Galaxy S25 Ultra, scrcpy over wireless adb on the local adb server.
 #   s22  Galaxy S22+, scrcpy through the S22 guest's adb server over ssh
 #        (ssh -L 5038 -> its adb server, ssh -L 27199 -> the scrcpy socket).
-#   mbp  MacBook Pro, gliff (Hyprland over ssh, key-only port 2222); the
-#        server runs as ~/.local/bin/gliff-server on the MBP, spawned by ssh.
+#   laptop  the laptop, gliff (Hyprland over ssh, key-only port 2222); the server
+#        runs as ~/.local/bin/gliff-server there, spawned by ssh. Its host name
+#        (FLEET_LAPTOP_HOST) is accepted as the device too.
 #
 # Window rules for the titles/classes below live in
 # config/hyprland/hyprland.legacy.conf (and lua/rules.lua).
 #
 # Overrides (optional), read from ~/.config/devscreen.env:
 #   DEVSCREEN_S25_SERIAL   wireless-debugging ip:port of the S25 (the port changes
-#                          when wireless debugging is re-enabled)
+#                          when wireless debugging is re-enabled); default
+#                          $S25_ADB_HOST:36065 from the local config
+#                          (.env.local, see .env.example)
 #   DEVSCREEN_S22_SERIAL, DEVSCREEN_S22_SSH, DEVSCREEN_S22_ADB_PORT, DEVSCREEN_S22_SCRCPY_PORT
 #   DEVSCREEN_CODEC        h265 (default) | h264
 #   DEVSCREEN_MAX_SIZE     1600 (default)
 #   DEVSCREEN_AUDIO=1      forward phone audio too, while it keeps playing on the phone
 #   DEVSCREEN_SCREEN_OFF=1 turn the phone's own screen off while mirrored
-#   DEVSCREEN_MBP_HOST     ssh alias (default: mbp)
-#   DEVSCREEN_MBP_MODE     headless (default: a private screen sized to the window;
+#   DEVSCREEN_LAPTOP_HOST  ssh alias (default: $FLEET_LAPTOP_HOST from .env.local)
+#   DEVSCREEN_LAPTOP_MODE     headless (default: a private screen sized to the window;
 #                          works with the lid shut or the panel asleep) | mirror
-#   DEVSCREEN_MBP_SERVER   remote gliff-server path (default /home/kvn/.local/bin/gliff-server)
+#   DEVSCREEN_LAPTOP_SERVER remote gliff-server path (default $HOME/.local/bin/gliff-server)
 set -euo pipefail
 
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/devscreen.env
+# shellcheck source=lib/local-env.sh
+. "$(dirname "$(readlink -f "$0")")/lib/local-env.sh"
+private=${DOTFILES_LOCAL_ENV_FILE:-.env.local}
 # shellcheck disable=SC1090
 [[ -r $conf ]] && . "$conf"
 
 ADB_BIN=${DEVSCREEN_ADB:-/usr/bin/adb}
-SCRCPY_BIN=${DEVSCREEN_SCRCPY:-$(command -v scrcpy || echo /mnt/zer0models/apps/scrcpy/current/scrcpy)}
+SCRCPY_BIN=${DEVSCREEN_SCRCPY:-$(command -v scrcpy || echo "${ZER0_STORAGE_ROOT:-$HOME/.local/share/zer0}/apps/scrcpy/current/scrcpy")}
 GLIFF_BIN=${DEVSCREEN_GLIFF:-$(command -v gliff || echo "$HOME/.local/bin/gliff")}
-S25_SERIAL=${DEVSCREEN_S25_SERIAL:-100.117.226.39:36065}
+S25_SERIAL=${DEVSCREEN_S25_SERIAL:-${S25_ADB_HOST:+$S25_ADB_HOST:36065}}
 S22_SERIAL=${DEVSCREEN_S22_SERIAL:-adb-RFCTA1RZAQY-ZyDAxx._adb-tls-connect._tcp}
 S22_SSH=${DEVSCREEN_S22_SSH:-s22}
 S22_ADB_PORT=${DEVSCREEN_S22_ADB_PORT:-5038}
 S22_SCRCPY_PORT=${DEVSCREEN_S22_SCRCPY_PORT:-27199}
 CODEC=${DEVSCREEN_CODEC:-h265}
 MAX_SIZE=${DEVSCREEN_MAX_SIZE:-1600}
-MBP_HOST=${DEVSCREEN_MBP_HOST:-mbp}
-MBP_MODE=${DEVSCREEN_MBP_MODE:-headless}
-MBP_SERVER=${DEVSCREEN_MBP_SERVER:-/home/kvn/.local/bin/gliff-server}
+LAPTOP_HOST=${DEVSCREEN_LAPTOP_HOST:-${FLEET_LAPTOP_HOST:-}}
+LAPTOP_MODE=${DEVSCREEN_LAPTOP_MODE:-headless}
+LAPTOP_SERVER=${DEVSCREEN_LAPTOP_SERVER:-$HOME/.local/bin/gliff-server}
 
 state=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/devscreen
 mkdir -p "$state"
@@ -53,7 +59,8 @@ notify() { command -v notify-send >/dev/null 2>&1 && notify-send -a devscreen "d
 usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
 
 dev=${1:-}; action=${2:-toggle}
-case $dev in s25|s22|mbp) ;; _run) ;; -h|--help|"") usage 0 ;; *) usage ;; esac
+[[ -n ${FLEET_LAPTOP_HOST:-} && $dev == "$FLEET_LAPTOP_HOST" ]] && dev=laptop
+case $dev in s25|s22|laptop) ;; _run) ;; -h|--help|"") usage 0 ;; *) usage ;; esac
 ws=devscreen-$dev
 
 # --- Hyprland -------------------------------------------------------------
@@ -63,7 +70,7 @@ ws=devscreen-$dev
 window() {
   hyprctl -j clients | jq -r --arg ws "special:$ws" --arg title "^$ws\$" --arg dev "$dev" '
     ([.[] | select(.workspace.name == $ws)] +
-     [.[] | select(if $dev == "mbp" then .class == "gliff" else (.title | test($title)) end)])
+     [.[] | select(if $dev == "laptop" then .class == "gliff" else (.title | test($title)) end)])
     | first | .address // empty'
 }
 
@@ -107,6 +114,7 @@ scrcpy_args() { # serial
 listening() { [[ -n $(ss -Htln "sport = :$1" 2>/dev/null) ]]; }
 
 run_s25() {
+  [[ -n $S25_SERIAL ]] || die "S25 address unknown: set S25_ADB_HOST in $private (see .env.example) or DEVSCREEN_S25_SERIAL in $conf"
   local adb=("$ADB_BIN" -s "$S25_SERIAL") args
   if ! "$ADB_BIN" devices | grep -q "^$S25_SERIAL[[:space:]]*device"; then
     timeout 8 "$ADB_BIN" connect "$S25_SERIAL" >/dev/null 2>&1 || true
@@ -142,17 +150,18 @@ run_s22() {
 
 # --- MacBook (gliff) ---------------------------------------------------------
 
-run_mbp() {
-  local args=(--server-bin "$MBP_SERVER")
-  [[ $MBP_MODE == headless ]] && args+=(--headless)
-  exec "$GLIFF_BIN" "${args[@]}" "$MBP_HOST"
+run_laptop() {
+  [[ -n $LAPTOP_HOST ]] || die "set FLEET_LAPTOP_HOST in $private (see .env.example)"
+  local args=(--server-bin "$LAPTOP_SERVER")
+  [[ $LAPTOP_MODE == headless ]] && args+=(--headless)
+  exec "$GLIFF_BIN" "${args[@]}" "$LAPTOP_HOST"
 }
 
 # --- actions -----------------------------------------------------------------
 
 if [[ $dev == _run ]]; then
   dev=$action; ws=devscreen-$dev
-  case $dev in s25) run_s25 ;; s22) run_s22 ;; mbp) run_mbp ;; *) usage ;; esac
+  case $dev in s25) run_s25 ;; s22) run_s22 ;; laptop) run_laptop ;; *) usage ;; esac
   exit
 fi
 
