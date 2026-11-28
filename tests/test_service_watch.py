@@ -1,4 +1,4 @@
-"""Behavioral watcher contracts; execute on MBP, never on the desktop."""
+"""Behavioral watcher contracts; execute on the laptop, never on the desktop."""
 import datetime
 import http.server
 import importlib.util
@@ -14,6 +14,9 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+# Reserved example tailnet addresses (fixture overlay), also under plain `unittest`.
+os.environ.setdefault('DOTFILES_LOCAL_ENV', str(ROOT / '.env.example'))
+os.environ.setdefault('DOTFILES_LOCAL_HOSTS', str(ROOT / 'config/hosts.example.yaml'))
 spec = importlib.util.spec_from_file_location('service_watch', ROOT / 'scripts/service-watch.py')
 sw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sw)
@@ -346,8 +349,8 @@ class Contracts(unittest.TestCase):
 
     def test_finite_projection_withholds_every_arbitrary_string(self):
         secrets = ['sk-secret-abcdef', 'Bearer abc.eyJWT.def', 'Cookie: session=SUPERSECRET',
-                   'kevin@example.com', '100.117.226.39', 'https://example.test/?token=secret',
-                   '/home/kvn/private/account.json', '123 Main Street', 'Chicago',
+                   'kevin@example.com', '100.64.0.13', 'https://example.test/?token=secret',
+                   '/home/user/private/account.json', '123 Main Street', 'Chicago',
                    '41.8781,-87.6298', 'SERIAL-R5CY93G2WNH', 'account_9123456']
         result = sw.project([sw.event('failed', count=7)], secrets)
         encoded = json.dumps(result)
@@ -654,7 +657,7 @@ class Contracts(unittest.TestCase):
         self.assertEqual([e['code'] for e in events], ['timer_failed', 'invariant_unavailable'])
 
     def test_real_http_request_bodies_and_local_summary_never_leave(self):
-        secret = 'sk-test-secret-0123456789 Bearer eyJwt.private.token Cookie=SECRET kevin@example.com 10.2.3.4 https://a.test/?token=foo /home/kvn/private 123 Main Street Chicago 41.88,-87.63 serial-R5CY93G2WNH'
+        secret = 'sk-test-secret-0123456789 Bearer eyJwt.private.token Cookie=SECRET kevin@example.com 192.0.2.4 https://a.test/?token=foo /home/user/private 123 Main Street Chicago 41.88,-87.63 serial-R5CY93G2WNH'
         captured = []
         decision = {'severity': 'severe', 'cause': 'failed', 'fix': 'Inspect manually', 'evidence': [0], 'confidence': .9}
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -693,7 +696,7 @@ class Contracts(unittest.TestCase):
             self.assertEqual(captured[-1]['path'], '/offhost')
             self.assertNotIn(secret, json.dumps(captured[-1]['body']))
             self.assertNotIn(secret, json.dumps(oauth))
-            for marker in ['sk-test-secret', 'kevin@example.com', '10.2.3.4', 'Main Street', 'Chicago', 'serial-R5']:
+            for marker in ['sk-test-secret', 'kevin@example.com', '192.0.2.4', 'Main Street', 'Chicago', 'serial-R5']:
                 self.assertNotIn(marker, json.dumps(captured[-1]['body']))
                 self.assertNotIn(marker, json.dumps(oauth))
             self.assertNotIn(secret, (self.watch.store.root / 'triage.jsonl').read_text())
@@ -721,6 +724,17 @@ class Contracts(unittest.TestCase):
         data = json.loads(self.watch.store.db.execute('SELECT data FROM incidents WHERE id=?', (ident,)).fetchone()[0])
         self.assertEqual(data['decision']['severity'], 'severe')
         self.assertFalse(data['severe_confirmed'])
+
+    def test_local_route_comes_from_private_overlay(self):
+        self.assertEqual(sw.LOCAL_URL, 'http://100.64.0.10:11530/v1/chat/completions')
+        self.assertIsNone(sw.LOCAL_ROUTE_ERROR)
+
+    def test_missing_private_key_disables_local_route_loudly(self):
+        with patch.object(sw, 'LOCAL_ROUTE_ERROR', 'missing private key(s) DESKTOP_TAILNET_IP'), \
+             patch.object(sw.urllib.request, 'build_opener') as opener:
+            with self.assertRaisesRegex(sw.private_overlay.PrivateOverlayError, 'DESKTOP_TAILNET_IP'):
+                sw.post(sw.LOCAL_URL, {'raw': 'synthetic secret'})
+            opener.assert_not_called()
 
     def test_raw_route_fails_closed_if_host_does_not_own_address(self):
         with patch.object(sw, 'command', return_value=subprocess.CompletedProcess([], 0, '[{\"addr_info\":[{\"local\":\"127.0.0.1\"}]}]', '')), patch.object(sw.urllib.request, 'build_opener') as opener:

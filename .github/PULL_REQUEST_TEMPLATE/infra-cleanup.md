@@ -11,4 +11,4 @@
 
 **Rollback:** 
 
-**Checked:** `scripts/` tests or a dry run on groot; live readback of the changed unit/config
+**Checked:** `scripts/` tests or a dry run on the desktop; live readback of the changed unit/config

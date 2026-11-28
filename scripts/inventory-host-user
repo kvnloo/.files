@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only inventory of groot's user units, provenance and resource envelopes."""
+"""Read-only inventory of the desktop's user units, provenance and resource envelopes."""
 import hashlib
 import json
 import os
@@ -78,12 +78,12 @@ def inventory():
         for line in lines:
             if line.lstrip().startswith(('ExecStart=', 'ExecStartPre=', 'ExecStartPost=', 'ExecStop=', 'ExecStopPost=', 'ExecReload=')):
                 helpers.update(value.replace('%h', str(HOME)) for value in
-                               re.findall(r'(?:/home/kvn|%h)/\.local/bin/[^ ;{}\"\\\']+', line))
+                               re.findall(r'(?:/home/[^/]+|%h)/\.local/bin/[^ ;{}\"\\\']+', line))
     for block in shown['stdout'].strip().split('\n\n'):
         row = dict(line.split('=', 1) for line in block.splitlines() if '=' in line)
         if not row:
             continue
-        for helper in re.findall(r'(?:/home/kvn|%h)/\.local/bin/[^ ;{}]+', row.get('ExecStart', '')):
+        for helper in re.findall(r'(?:/home/[^/]+|%h)/\.local/bin/[^ ;{}]+', row.get('ExecStart', '')):
             helpers.add(helper.replace('%h', str(HOME)))
         # ExecStart may carry secrets; retain executable paths only.
         row['executables'] = re.findall(r'path=([^ ;}]+)', row.pop('ExecStart', ''))

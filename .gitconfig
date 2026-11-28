@@ -1,6 +1,4 @@
 [user]
-	name = Kevin Rajan
-	email = kvnloo@users.noreply.github.com
 	# Refuse to commit with a guessed identity (user@hostname) on any host
 	# that has no identity configured.
 	useConfigOnly = true
@@ -52,3 +50,8 @@
 	helper = !/usr/bin/gh auth git-credential
 [credential]
 	helper = /usr/lib/git-core/git-credential-libsecret
+# Identity and machine-only settings live in the untracked ~/.gitconfig.local
+# (git config --file ~/.gitconfig.local user.name "<name>"; same for user.email).
+# Last, so it overrides anything above. A missing file is ignored.
+[include]
+	path = ~/.gitconfig.local

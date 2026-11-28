@@ -10,10 +10,15 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+STORAGE = private_overlay.storage_root()
 
 GIB = 1024 ** 3
-GROOT_HOME = Path('/home/kvn')
-BULK_RELEASES = Path('/mnt/zer0models/releases/files-live')
+DESKTOP_HOME = Path.home()
+BULK_RELEASES = STORAGE / 'releases/files-live'
 # Stale `systemctl set-property` overrides for properties the tracked drop-ins own.
 # Left behind, they silently replace tracked values (2026-10-24: MemorySwapMax=2G
 # and ManagedOOMMemoryPressure=kill survived in user.control after the fix).
@@ -42,7 +47,7 @@ LINKS = {
     'config/systemd/user/scope.d/50-oom-continue.conf': '.config/systemd/user/scope.d/50-oom-continue.conf',
 }
 # Imported relative to the linked helpers' real path; stamped with them, never linked.
-CLOSURE = ('scripts/agent_oom_policy.py',)
+CLOSURE = ('scripts/agent_oom_policy.py', 'scripts/private_overlay.py')
 GUARD = 'agent-oom-guard.service'
 
 
@@ -69,8 +74,8 @@ def stamp_release(source: Path, home: Path, files=None) -> Path:
     alias = root / digest.hexdigest()
     bulk = BULK_RELEASES
     # Existing root-backed stamps remain untouched until release retention.
-    if home == GROOT_HOME and not alias.exists():
-        if not os.path.ismount('/mnt/zer0models'):
+    if home == DESKTOP_HOME and not alias.exists():
+        if not os.path.ismount(STORAGE):
             raise ValueError('bulk release storage is not mounted')
         bulk.mkdir(parents=True, exist_ok=True)
         root = bulk
@@ -191,7 +196,7 @@ def intact_installed_release(live: Path, home: Path, relative: Path, verified: d
         return False
     target = live.resolve()
     libraries = [home / '.local/lib/files-live']
-    if home == GROOT_HOME:
+    if home == DESKTOP_HOME:
         libraries.append(BULK_RELEASES)
     for library in libraries:
         try:
@@ -229,7 +234,7 @@ def intact_installed_release(live: Path, home: Path, relative: Path, verified: d
 def install_user_layer(source: Path, home: Path, apply: bool) -> int:
     """Migrate only manifest-owned paths; no service starts/stops or enable changes."""
     source = source.resolve(strict=True)
-    manifest = tomllib.loads((source / 'config/host/groot.toml').read_text())
+    manifest = tomllib.loads(private_overlay.host_manifest(source).read_text())
     entries = [row for row in manifest.get('user', [])
                if row['owner'] == 'scripts/apply-agent-oom']
     links = {}
@@ -352,13 +357,14 @@ def install_host_optimizer(source: Path, home: Path, apply: bool) -> int:
         'scripts/host_optimizer.py': '.local/bin/host-optimizer',
         'config/systemd/user/host-optimizer.service': '.config/systemd/user/host-optimizer.service',
         'config/systemd/user/host-optimizer.path': '.config/systemd/user/host-optimizer.path',
-        # L0 locate lever: basename index of /mnt/zer0models, which the system plocate db prunes.
+        # L0 locate lever: basename index of $ZER0_STORAGE_ROOT, which the system plocate db prunes.
         'scripts/loc': '.local/bin/loc',
         'config/systemd/user/loc-index.service': '.config/systemd/user/loc-index.service',
         'config/systemd/user/loc-index.timer': '.config/systemd/user/loc-index.timer',
     }
     closure = (*links, 'scripts/host_experiments.py', 'scripts/fleet-steward',
-               'scripts/fleet_steward_capacity.py', 'scripts/fleet_paths.py', 'config/fleet/storage.toml')
+               'scripts/fleet_steward_capacity.py', 'scripts/fleet_paths.py', 'scripts/private_overlay.py',
+               'config/fleet/storage.toml')
     for relative in closure:
         if not (source / relative).is_file():
             raise ValueError(f'missing optimizer closure: {relative}')
@@ -373,10 +379,10 @@ def install_host_optimizer(source: Path, home: Path, apply: bool) -> int:
     if not apply:
         print('DRY RUN: install only host optimizer closure; enable event path; start one bounded tick')
         return 0
-    if not os.path.ismount('/mnt/zer0models'):
+    if not os.path.ismount(STORAGE):
         raise ValueError('canonical private data mount is absent')
     release = stamp_release(source, home, closure)
-    receipt_root = Path('/mnt/zer0models/workspace/zer0/data/operations/host-optimizer-20261103')
+    receipt_root = STORAGE / 'workspace/zer0/data/operations/host-optimizer-20261103'
     receipt_root.mkdir(parents=True, exist_ok=True, mode=0o700)
     backup = Path(tempfile.mkdtemp(prefix='install-', dir=receipt_root))
     previous = {}

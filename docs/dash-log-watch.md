@@ -7,11 +7,11 @@ Report-only sidecar. It follows **existing** Dash bridge and three Metro user jo
 `scripts/install-dash-services --dash-repo /path/to/dash --activate` installs
 `dash-bridge.service`, `dash-metro.service` and `dash-metro-relay.service`, all
 wanted by `default.target`.
-Code is archived to `/mnt/zer0models/releases/dash/<git-sha>/`, linked from
+Code is archived to `<private:mount-path>/releases/dash/<git-sha>/`, linked from
 `~/.local/lib/dash/<git-sha>/` to keep dependency payloads off the root disk;
 helpers are content-stamped under `~/.local/lib/dash-services/`. No service runs
 from a worktree. Dependency installation uses frozen locks and disables scripts;
-it does not compile or bundle JavaScript on groot.
+it does not compile or bundle JavaScript on <private:host-name>.
 
 The phone-qualified bridge is `f0362444cbb885d25e30f2818a1be78990690df1`;
 the installed development-client APK last loaded app
@@ -21,7 +21,7 @@ Metro itself listens only on loopback port 18212. A bounded TCP relay exposes
 port 8212 only on the tailnet address, and Expo's original-environment proxy URL
 keeps generated manifests pointed at that same address. No user-manager BPF
 firewall support is assumed.
-The bridge binds only groot's tailnet address on 4747, retaining native
+The bridge binds only <private:host-name>'s tailnet address on 4747, retaining native
 `~/.dash/token` and `bootstrap-token` authentication. Tracked environment files
 contain only non-secret settings, not inherited desktop credential snapshots.
 Each start waits for the tailnet address; failure retries after ten seconds.
@@ -90,9 +90,9 @@ cursor/dedup state and finite log signatures. Dash's
 foreground gate remains unchanged; host service failures must not be gated on a
 phone foreground state. Install its `service-watch` link and four user units from
 `config/systemd/user`, create
-`/mnt/zer0models/workspace/zer0/data/operations/service-watch` with mode 0700,
+`<private:mount-path>/workspace/zer0/data/operations/service-watch` with mode 0700,
 then enable `service-watch.service` and `service-watch-heartbeat.timer`.
-`fleet.toml` declares both on groot. `core-links` links but does not enable them.
+`fleet.toml` declares both on <private:host-name>. `core-links` links but does not enable them.
 
 The watch list combines active/failed user and readable system services, sockets
 and timers with HostHygiene's `units.json` (KEEP/FIX/STOP plus structured health
@@ -182,10 +182,10 @@ systemd watchdog thread takes no database/model lock: a slow scan or model canno
 starve the process liveness signal. Model calls remain on the dedicated triage
 worker (HTTP 40-second, subscription 55-second deadlines); journal snapshots use
 selector-based wall deadlines even when the child emits no newline.
-The watcher never compiles or runs test suites on groot.
+The watcher never compiles or runs test suites on <private:host-name>.
 
 The single deployment source is the unified `deploy/live` checkout at
-`/mnt/zer0models/worktrees/files-live`, not any task worktree. Live binaries and
+`<private:mount-path>/worktrees/files-live`, not any task worktree. Live binaries and
 unit links must resolve into content-stamped copies, never into the checkout.
 Guard/reaper binaries and units use `scripts/install-z0-guard.sh`.
 The three z0int live services receive `Z0INT_LIVE_HOME=%h/.z0int` through
@@ -223,7 +223,7 @@ plus at least 50%, rounded up) and limits swap to 64 MiB so a regression cannot
 silently churn unbounded swap.
 Configured missing or near-expiry model scopes enqueue separate transient user
 services so evaluation survives completion of the timer's oneshot. Those
-workers use Kueue `bench` admission or the configured `groot-admit` CUDA lane;
+workers use Kueue `bench` admission or the configured `desktop-admit` CUDA lane;
 the timer itself does not perform inference. The policy-only pointer must target
 a content-stamped source release with its immutable Python runtime before
 activation. It does not repoint the shared shadow release or restart model/loop
@@ -316,7 +316,7 @@ temporary roots. The configured scan root itself (including `~/tmp`) remains a
 real checkout container, not a generated-output exclusion.
 
 The manifest and latest machine-readable counts are stored under
-`/mnt/zer0models/workspace/zer0/data/operations/worktree-reaper/`.
+`<private:mount-path>/workspace/zer0/data/operations/worktree-reaper/`.
 The service watcher consumes `latest.json` for its worktree invariant.
 A dedicated single-flight worker inventories actual checkouts using the reaper's
 shared discovery function, then waits five minutes before refreshing again.

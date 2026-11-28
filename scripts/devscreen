@@ -8,33 +8,38 @@
 #   s22  Galaxy S22+, scrcpy through the S22 guest's adb server over ssh
 #        (ssh -L 5038 -> its adb server, ssh -L 27199 -> the scrcpy socket).
 #   mbp  MacBook Pro, gliff (Hyprland over ssh, key-only port 2222); the
-#        server runs as ~/.local/bin/gliff-server on the MBP, spawned by ssh.
+#        server runs as ~/.local/bin/gliff-server <private:host-name>, spawned by ssh.
 #
 # Window rules for the titles/classes below live in
 # config/hyprland/hyprland.legacy.conf (and lua/rules.lua).
 #
 # Overrides (optional), read from ~/.config/devscreen.env:
 #   DEVSCREEN_S25_SERIAL   wireless-debugging ip:port of the S25 (the port changes
-#                          when wireless debugging is re-enabled)
+#                          when wireless debugging is re-enabled); default
+#                          $S25_ADB_HOST:36065 from the local config
+#                          (.env.local, see .env.example)
 #   DEVSCREEN_S22_SERIAL, DEVSCREEN_S22_SSH, DEVSCREEN_S22_ADB_PORT, DEVSCREEN_S22_SCRCPY_PORT
 #   DEVSCREEN_CODEC        h265 (default) | h264
 #   DEVSCREEN_MAX_SIZE     1600 (default)
 #   DEVSCREEN_AUDIO=1      forward phone audio too, while it keeps playing on the phone
 #   DEVSCREEN_SCREEN_OFF=1 turn the phone's own screen off while mirrored
-#   DEVSCREEN_MBP_HOST     ssh alias (default: mbp)
+#   DEVSCREEN_MBP_HOST     ssh alias (default: <private:host-name>
 #   DEVSCREEN_MBP_MODE     headless (default: a private screen sized to the window;
 #                          works with the lid shut or the panel asleep) | mirror
-#   DEVSCREEN_MBP_SERVER   remote gliff-server path (default /home/kvn/.local/bin/gliff-server)
+#   DEVSCREEN_MBP_SERVER   remote gliff-server path (default <private:local-path>/.local/bin/gliff-server)
 set -euo pipefail
 
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/devscreen.env
+# shellcheck source=lib/local-env.sh
+. "$(dirname "$(readlink -f "$0")")/lib/local-env.sh"
+private=${DOTFILES_LOCAL_ENV_FILE:-.env.local}
 # shellcheck disable=SC1090
 [[ -r $conf ]] && . "$conf"
 
 ADB_BIN=${DEVSCREEN_ADB:-/usr/bin/adb}
-SCRCPY_BIN=${DEVSCREEN_SCRCPY:-$(command -v scrcpy || echo /mnt/zer0models/apps/scrcpy/current/scrcpy)}
+SCRCPY_BIN=${DEVSCREEN_SCRCPY:-$(command -v scrcpy || echo <private:mount-path>/apps/scrcpy/current/scrcpy)}
 GLIFF_BIN=${DEVSCREEN_GLIFF:-$(command -v gliff || echo "$HOME/.local/bin/gliff")}
-S25_SERIAL=${DEVSCREEN_S25_SERIAL:-100.117.226.39:36065}
+S25_SERIAL=${DEVSCREEN_S25_SERIAL:-${S25_ADB_HOST:+$S25_ADB_HOST:36065}}
 S22_SERIAL=${DEVSCREEN_S22_SERIAL:-adb-RFCTA1RZAQY-ZyDAxx._adb-tls-connect._tcp}
 S22_SSH=${DEVSCREEN_S22_SSH:-s22}
 S22_ADB_PORT=${DEVSCREEN_S22_ADB_PORT:-5038}
@@ -53,7 +58,7 @@ notify() { command -v notify-send >/dev/null 2>&1 && notify-send -a devscreen "d
 usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
 
 dev=${1:-}; action=${2:-toggle}
-case $dev in s25|s22|mbp) ;; _run) ;; -h|--help|"") usage 0 ;; *) usage ;; esac
+case $dev in s25|s22|<private:host-name> ;; _run) ;; -h|--help|"") usage 0 ;; *) usage ;; esac
 ws=devscreen-$dev
 
 # --- Hyprland -------------------------------------------------------------
@@ -107,6 +112,7 @@ scrcpy_args() { # serial
 listening() { [[ -n $(ss -Htln "sport = :$1" 2>/dev/null) ]]; }
 
 run_s25() {
+  [[ -n $S25_SERIAL ]] || die "S25 address unknown: set S25_ADB_HOST in $private (see .env.example) or DEVSCREEN_S25_SERIAL in $conf"
   local adb=("$ADB_BIN" -s "$S25_SERIAL") args
   if ! "$ADB_BIN" devices | grep -q "^$S25_SERIAL[[:space:]]*device"; then
     timeout 8 "$ADB_BIN" connect "$S25_SERIAL" >/dev/null 2>&1 || true
@@ -152,7 +158,7 @@ run_mbp() {
 
 if [[ $dev == _run ]]; then
   dev=$action; ws=devscreen-$dev
-  case $dev in s25) run_s25 ;; s22) run_s22 ;; mbp) run_mbp ;; *) usage ;; esac
+  case $dev in s25) run_s25 ;; s22) run_s22 ;; <private:host-name> run_mbp ;; *) usage ;; esac
   exit
 fi
 

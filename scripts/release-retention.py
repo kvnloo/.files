@@ -9,10 +9,15 @@ from pathlib import Path
 import re
 import subprocess
 import time
+import sys
 
-HOME = Path('/home/kvn')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+STORAGE = private_overlay.storage_root()
+
+HOME = Path.home()
 BASE = HOME / '.local/lib'
-DEST = Path('/mnt/zer0models/releases')
+DEST = STORAGE / 'releases'
 SHA = re.compile(r'^[0-9a-f]{40,64}$')
 
 
@@ -142,7 +147,7 @@ def main():
     print(json.dumps({'mode': 'apply' if args.apply else 'dry-run', 'rows': rows, 'errors': evidence['errors'], 'process_receipts': evidence.get('process_receipts', []), 'assumption': evidence.get('assumption')}), flush=True)
     if not args.apply:
         return 0
-    if os.getuid() != 1000 or not os.path.ismount('/mnt/zer0models'):
+    if os.getuid() != 1000 or not os.path.ismount(STORAGE):
         raise RuntimeError('apply requires owner and mounted bulk disk')
     lock = Path('/tmp/files-live-deploy.lock').open('a')
     fcntl.flock(lock, fcntl.LOCK_EX)

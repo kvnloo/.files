@@ -5,9 +5,11 @@ Requires=whisperflow.service
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/socat TCP-LISTEN:8766,bind=172.19.0.1,fork,reuseaddr TCP:127.0.0.1:8766
-ExecStartPost=/usr/bin/python3 /home/kvn/.config/whisperflow/readiness.py ready
-ExecStopPost=/usr/bin/python3 /home/kvn/.config/whisperflow/readiness.py not-ready
+# DESKTOP_KIND_BRIDGE_IP: the kind docker network's gateway address on the desktop.
+EnvironmentFile=-%h/.config/dotfiles/private.env
+ExecStart=/usr/bin/socat TCP-LISTEN:8766,bind=${DESKTOP_KIND_BRIDGE_IP},fork,reuseaddr TCP:127.0.0.1:8766
+ExecStartPost=/usr/bin/python3 %h/.config/whisperflow/readiness.py ready
+ExecStopPost=/usr/bin/python3 %h/.config/whisperflow/readiness.py not-ready
 Restart=on-failure
 RestartSec=2
 

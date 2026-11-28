@@ -144,7 +144,7 @@ class MemoryDriftLaw(unittest.TestCase):
         self.assertEqual([r['kind'] for r in rows], ['cgroup'])
 
     def test_repo_intent_parses_and_names_owned_files(self):
-        intent = tomllib.loads((ROOT / 'config/host/groot-memory-intent.toml').read_text())
+        intent = tomllib.loads((ROOT / 'config/host/desktop-memory-intent.toml').read_text())
         dropins = {p.name for p in (ROOT / 'config/systemd/user').glob('*.d/*.conf')}
         for row in intent['unit']:
             if 'owner' in row:
@@ -152,8 +152,8 @@ class MemoryDriftLaw(unittest.TestCase):
 
 
     def test_desktop_no_swap_is_declared_installed_and_audited(self):
-        intent = tomllib.loads((ROOT / 'config/host/groot-memory-intent.toml').read_text())
-        manifest = tomllib.loads((ROOT / 'config/host/groot.toml').read_text())
+        intent = tomllib.loads((ROOT / 'config/host/desktop-memory-intent.toml').read_text())
+        manifest = tomllib.loads((ROOT / 'config/host/desktop.example.toml').read_text())
         for unit, section in [('session.slice', 'Slice'), ('noctalia-shell.service', 'Service')]:
             relative = f'config/systemd/user/{unit}.d/60-desktop-no-swap.conf'
             text = (ROOT / relative).read_text()
@@ -172,7 +172,7 @@ class MemoryDriftLaw(unittest.TestCase):
                     self.assertEqual(rows[0]['ok'], expected, rows)
 
     def test_desktop_no_swap_does_not_blanket_unswap_background_apps(self):
-        intent = tomllib.loads((ROOT / 'config/host/groot-memory-intent.toml').read_text())
+        intent = tomllib.loads((ROOT / 'config/host/desktop-memory-intent.toml').read_text())
         self.assertFalse(any(r['unit'] in {'app.slice', 'agent.slice'}
                              and r['property'] == 'MemorySwapMax' and r['equals'] == '0'
                              for r in intent['unit']))

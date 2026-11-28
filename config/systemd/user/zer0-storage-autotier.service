@@ -1,6 +1,6 @@
 [Unit]
 Description=Preserve root and workspace reserves with verified idle-data tiering
-ConditionPathIsMountPoint=/mnt/zer0models
+ConditionPathIsMountPoint=%h/.local/share/zer0
 
 [Service]
 Type=oneshot

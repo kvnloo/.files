@@ -4,7 +4,7 @@ Description=fleet: probe workers and cordon unhealthy nodes
 [Service]
 Type=oneshot
 Nice=10
-Environment=KUBECONFIG=/home/kvn/.kube/k3s.yaml
+Environment=KUBECONFIG=%h/.kube/k3s.yaml
 ExecStart=/usr/bin/python3 %h/.local/bin/fleet health
 TimeoutStartSec=240
 MemoryMax=256M

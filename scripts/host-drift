@@ -16,9 +16,14 @@ import sys
 import time
 import tomllib
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+
 SCHEMA = 'host-drift.v1'
-PHYSICAL_RELEASE_ROOT = Path('/mnt/zer0models/releases/files-live')
-DEPLOYMENT_RELEASE_ROOT = Path('/mnt/zer0models/releases')
+# Resolved, because stamped installs are compared by their resolved link targets.
+STORAGE_ROOT = private_overlay.storage_root()
+PHYSICAL_RELEASE_ROOT = STORAGE_ROOT / 'releases/files-live'
+DEPLOYMENT_RELEASE_ROOT = STORAGE_ROOT / 'releases'
 PROPERTIES = {'MemoryMin', 'MemoryLow', 'MemoryHigh', 'MemoryMax', 'MemorySwapMax', 'CPUWeight', 'IOWeight',
               'ManagedOOMMemoryPressure', 'ManagedOOMSwap', 'OOMPolicy', 'Nice',
               'IOSchedulingClass', 'IOSchedulingPriority', 'TasksMax'}
@@ -80,7 +85,7 @@ def audit(root, home, runtime, lease_root, pacnew_roots, run=command, cgroup_roo
     def problem(kind, path, detail):
         add(drift, kind, path, detail)
     try:
-        manifest = tomllib.loads((root / 'config/host/groot.toml').read_text())
+        manifest = tomllib.loads(private_overlay.host_manifest(root).read_text())
         entries = manifest.get('system', []) + manifest.get('user', [])
         if not entries or any(not isinstance(row, dict) or
                               not all(isinstance(row.get(key), str) and row[key] for key in
@@ -101,8 +106,12 @@ def audit(root, home, runtime, lease_root, pacnew_roots, run=command, cgroup_roo
             if Path(rel).is_absolute() or '..' in Path(rel).parts or rel not in tracked:
                 problem('untracked_source', entry.get('live', rel), rel)
                 continue
-            source = root / rel
             live = Path(entry['live'].replace('~', str(home), 1)).expanduser()
+            try:
+                source = private_overlay.entry_source(root, entry)
+            except private_overlay.PrivateOverlayError as exc:
+                problem('missing_local_copy', live, str(exc))
+                continue
             data = source.read_bytes()
             if entry['install'] == 'generated':
                 argv = shlex.split(entry.get('generator', ''))
@@ -110,6 +119,14 @@ def audit(root, home, runtime, lease_root, pacnew_roots, run=command, cgroup_roo
                         not (root / argv[0]).resolve().is_relative_to(root.resolve())):
                     raise ValueError('generated source requires a tracked offline --render generator')
                 data = run([str(root / argv[0]), *argv[1:]]).encode()
+            if entry.get('render') == 'private-overlay':
+                # The deployer filled ${KEY} from the untracked overlay; compare the same render.
+                try:
+                    data = private_overlay.expand(data.decode()).encode()
+                except private_overlay.PrivateOverlayError as exc:
+                    problem('missing_private_key', live, str(exc))
+                    continue
+            live = Path(private_overlay.entry_live(entry, data))
             if entry.get('secret') == 'private-exception':
                 if not live.exists():
                     problem('missing_private_file', live, 'private source unavailable; no credential bytes read')

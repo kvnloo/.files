@@ -1,6 +1,6 @@
 # K3s fleet onboarding
 
-One K3s cluster for the whole fleet. The desktop (groot) is the server and GPU
+One K3s cluster for the whole fleet. The desktop (<private:host-name>) is the server and GPU
 node; other Linux machines join as agents over Tailscale; phones and laptops
 can also be read-only clients. Setup is opt-in and never runs from
 `./scripts/onboard`.
@@ -42,7 +42,7 @@ The join token stays out of Git and off the clipboard:
 # on the agent, as root
 install -d -m 0755 /etc/rancher/k3s
 ssh kvn@0 'sudo cat /workspace/k3s-data/server/node-token' | install -m 0600 /dev/stdin /etc/rancher/k3s/join-token
-sudo scripts/setup-k3s.sh agent 100.113.138.100
+sudo scripts/setup-k3s.sh agent "$DESKTOP_TAILNET_IP"   # <private:host-name>'s tailnet address, from ~/.config/dotfiles/private.env
 ```
 
 ## Verify
@@ -56,8 +56,10 @@ kubectl -n factory logs job/<name>
 ```
 
 ```sh
-kubectl create -f config/k3s/smoke/isolation-job.yaml  # expect ISOLATION_OK: DNS and internet open; host, tailnet, LAN blocked
-kubectl create -f config/k3s/smoke/gateway-job.yaml    # expect GATEWAY_OK: only the token-gated factory gateway is reachable
+# These two probe <private:host-name>'s tailnet address; scripts/private-overlay fills it from the
+# untracked overlay (see .env.example) and stops if it is missing.
+scripts/private-overlay render config/k3s/smoke/isolation-job.yaml | kubectl create -f -  # expect ISOLATION_OK: DNS and internet open; host, tailnet, LAN blocked
+scripts/private-overlay render config/k3s/smoke/gateway-job.yaml | kubectl create -f -    # expect GATEWAY_OK: only the token-gated factory gateway is reachable
 ```
 
 ```sh
@@ -73,7 +75,7 @@ Finished smoke Jobs delete themselves after 10 minutes.
 CPU worker admission also requires a healthy `z0.dev/cpu-admit=true` label. Never
 uncordon or fake telemetry to force a smoke through. See
 [desktop admission](../fleet/DESKTOP-ADMISSION.md); genuine GPU allocation is the
-only heavyweight groot exception, and GPU pods retain explicit CPU/memory limits.
+only heavyweight <private:host-name> exception, and GPU pods retain explicit CPU/memory limits.
 
 ## Worker hardening, health and the host lane
 
@@ -86,7 +88,7 @@ OOM protection, kubelet reservations and eviction), job-class labels, the
 ## Untrusted pods start only after their network policy is live
 
 K3s installs a pod's firewall rules a moment after the pod starts. On a fresh agent
-(mbp) an untrusted pod could reach the K8s API in its first second (3/3 probes).
+<private:host-name>) an untrusted pod could reach the K8s API in its first second (3/3 probes).
 So every `factory`/`lanes` pod must start with the `netpol-ready` init container
 (copy it from `config/k3s/smoke/cpu-job.yaml`); it waits until the API is
 unreachable before any untrusted container runs. `manifests/40-netpol-ready-gate.yaml`
@@ -95,13 +97,13 @@ refuses pods without it. With the gate, 5/5 probes at main-container start were 
 ## Factory gateway (the one host door for untrusted pods)
 
 Factory jobs sometimes need GitHub data or a model call, and both need the owner's
-credentials. The credentials stay on groot, in the oss-factory `ghcache` service
+credentials. The credentials stay on <private:host-name>, in the oss-factory `ghcache` service
 (`tools/factory/install-user-units.sh`): a caching, budgeted GitHub read proxy
-whose *pod listener* binds groot's `cni0` address `10.42.0.1:18091`.
+whose *pod listener* binds <private:host-name>'s `cni0` address `<private:lan-ipv4>:18091`.
 `manifests/50-factory-gateway.yaml` adds a small TCP forwarder in `z0`
-(`factory-gateway.z0.svc:8080`, pinned to groot) and the two network policies that
+(`factory-gateway.z0.svc:8080`, pinned to <private:host-name>) and the two network policies that
 let pods labelled `z0.dev/gateway-client=true` reach that forwarder and nothing
-else. Pods on mbp cannot reach `10.42.0.1` directly (the host drops it), but
+else. Pods <private:host-name> cannot reach `<private:lan-ipv4>` directly (the host drops it), but
 pod-to-pod traffic works, which is why the forwarder exists. The pod listener
 refuses requests without a live per-job token, serves only GET reads of public
 repos, and meters model-relay calls per job. `smoke/gateway-job.yaml` proves it
@@ -134,9 +136,9 @@ join token goes `sudo cat <data-dir>/server/node-token | ssh root@<node> 'instal
 with the single GPU behind the `z0` queue. A Job opts in with the label
 `kueue.x-k8s.io/queue-name: <namespace>` and `suspend: true`; Jobs without the label
 are still subject to workload namespace placement admission. The `factory` and
-`lanes` CPU queues use only `node-mbp`; there is no groot spillover. Kueue writes
+`lanes` CPU queues use only `node-mbp`; there is no <private:host-name> spillover. Kueue writes
 the worker and health-selector labels into the admitted pod. `pods` is a covered
-resource (16 on mbp) because measured
+resource (16 <private:host-name>) because measured
 factory jobs are network-bound and small; the namespace ResourceQuota (24 pods)
 stays as the outer ceiling. When a node joins, add a flavor for it. Proof that GPU
 work queues instead of failing:

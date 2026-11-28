@@ -4,5 +4,5 @@ After=tern-remote.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/libexec/tern-remote-refresh /home/kvn/.local/bin/tern tern-remote.service
+ExecStart=/usr/local/libexec/tern-remote-refresh /home/${DESKTOP_USER}/.local/bin/tern tern-remote.service
 User=root

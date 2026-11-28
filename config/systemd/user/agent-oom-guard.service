@@ -1,6 +1,6 @@
 [Unit]
 Description=Protect agent roots and desktop; relieve zone pressure with disposable tools
-Documentation=file:///home/kvn/.local/bin/agent-oom-guard
+Documentation=https://github.com/kvnloo/.files/blob/master/scripts/agent-oom-guard
 
 [Service]
 Type=simple

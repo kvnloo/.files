@@ -45,7 +45,7 @@ class TernOmpEntryTests(unittest.TestCase):
         return entry.import_release(self.home, tern or self.tern, self.wrapper, True)
 
     def test_host_drift_manifest_owns_both_entry_points(self):
-        manifest = tomllib.loads((ROOT / 'config/host/groot.toml').read_text())
+        manifest = tomllib.loads((ROOT / 'config/host/desktop.example.toml').read_text())
         rows = {row['live']: row for row in manifest['user']}
         for live, source in {
             '~/.local/bin/omp': 'scripts/omp',

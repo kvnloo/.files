@@ -2,21 +2,23 @@
 # Keep bulk data off the root disk. Declarative and idempotent; never run by
 # ./scripts/onboard.
 #
-#        scripts/setup-storage.sh plan            show drift from config/storage/<host>/
+#        scripts/setup-storage.sh plan            show drift from config/storage/<role>/
 #   sudo scripts/setup-storage.sh apply           converge (copies data, edits fstab, mounts)
 #   sudo scripts/setup-storage.sh cleanup --yes   delete <path>.old* copies once the bind mount is live
 #        scripts/setup-storage.sh check           offline validation
 #
-# Managed state, all from config/storage/<host>/:
-#   *.mount                -> /etc/systemd/system/
-#   docker-daemon.json     -> /etc/docker/daemon.json
-#   relocations.conf       -> /etc/fstab bind lines + systemd RequiresMountsFor drop-ins
+# Managed state, all from config/storage/<role>/ (STORAGE_ROLE, default desktop). Each
+# <name>.example.<ext> is a template; the host's real copy is the gitignored
+# <name>.local.<ext> beside it. plan and check fall back to the example; apply refuses to.
+#   *.local.mount              -> /etc/systemd/system/<unit named after its Where=>
+#   docker-daemon.local.json   -> /etc/docker/daemon.json
+#   relocations.local.conf     -> /etc/fstab bind lines + systemd RequiresMountsFor drop-ins
 # Every file it replaces is backed up as <file>.bak.<timestamp> first.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HOST="${STORAGE_HOST:-$(hostname)}"
-CFG="$REPO/config/storage/$HOST"
+ROLE="${STORAGE_ROLE:-desktop}"
+CFG="$REPO/config/storage/$ROLE"
 DROPIN=10-z0-storage.conf
 FSTAB=/etc/fstab
 TS=$(date +%Y%m%d%H%M%S)
@@ -27,13 +29,23 @@ say() { echo "==> $*"; }
 ok() { echo "  ok     $*"; }
 drift() { echo "  DRIFT  $*"; DRIFT=1; }
 need_root() { [ "$(id -u)" -eq 0 ] || die "run with sudo"; }
-[ -d "$CFG" ] || die "no storage config for host '$HOST' ($CFG)"
+[ -d "$CFG" ] || die "no storage config for role '$ROLE' ($CFG)"
+# local_copy NAME EXT: the .local copy, else the .example unless LOCAL_ONLY=1 (apply).
+local_copy() {
+  if [ -f "$CFG/$1.local.$2" ]; then echo "$CFG/$1.local.$2"
+  elif [ "${LOCAL_ONLY:-0}" = 1 ]; then die "missing $CFG/$1.local.$2 (template: $1.example.$2)"
+  else echo "$CFG/$1.example.$2"; fi
+}
+mount_name() { systemd-escape -p --suffix=mount "$(sed -n 's/^Where=//p' "$1")"; }
+[ "${1:-}" = apply ] && LOCAL_ONLY=1
+RELOC=$(local_copy relocations conf)
+DAEMON=$(local_copy docker-daemon json)
 
 # --- config parsing -------------------------------------------------------
-binds() { awk '$1=="bind"{print $2, $3}' "$CFG/relocations.conf"; }
-bind_services() { awk -v p="$1" '$1=="bind" && $2==p {for(i=4;i<=NF;i++) print $i}' "$CFG/relocations.conf"; }
-required_services() { awk '$1=="require"{print $2}' "$CFG/relocations.conf" | sort -u; }
-required_paths() { awk -v s="$1" '$1=="require" && $2==s {print $3}' "$CFG/relocations.conf"; }
+binds() { awk '$1=="bind"{print $2, $3}' "$RELOC"; }
+bind_services() { awk -v p="$1" '$1=="bind" && $2==p {for(i=4;i<=NF;i++) print $i}' "$RELOC"; }
+required_services() { awk '$1=="require"{print $2}' "$RELOC" | sort -u; }
+required_paths() { awk -v s="$1" '$1=="require" && $2==s {print $3}' "$RELOC"; }
 
 fstab_line() { echo "$2 $1 none bind,x-systemd.requires-mounts-for=$(dirname "$2") 0 0"; }
 is_bound() { [ -d "$1" ] && [ -d "$2" ] && [ "$(stat -c %d:%i "$1")" = "$(stat -c %d:%i "$2")" ]; }
@@ -53,15 +65,15 @@ put_file() {
 
 # --- plan -----------------------------------------------------------------
 cmd_plan() {
-  say "storage plan for $HOST"
+  say "storage plan for $ROLE"
   local u name
-  for u in "$CFG"/*.mount; do
-    [ -e "$u" ] || continue; name=$(basename "$u")
+  for u in "$CFG"/*.local.mount; do
+    [ -e "$u" ] || continue; name=$(mount_name "$u")
     if cmp -s "$u" "/etc/systemd/system/$name"; then ok "$name installed"; else drift "$name differs or missing"; fi
     if systemctl is-active -q "$name"; then ok "$name active"; else drift "$name not active"; fi
   done
-  if [ -f "$CFG/docker-daemon.json" ]; then
-    if cmp -s "$CFG/docker-daemon.json" /etc/docker/daemon.json; then ok "docker daemon.json"; else drift "docker daemon.json differs"; fi
+  if [ -f "$DAEMON" ]; then
+    if cmp -s "$DAEMON" /etc/docker/daemon.json; then ok "docker daemon.json"; else drift "docker daemon.json differs"; fi
   fi
   local path target
   while read -r path target; do
@@ -128,14 +140,14 @@ relocate() {
 cmd_apply() {
   need_root
   local u name changed=0
-  for u in "$CFG"/*.mount; do
-    [ -e "$u" ] || continue; name=$(basename "$u")
+  for u in "$CFG"/*.local.mount; do
+    [ -e "$u" ] || continue; name=$(mount_name "$u")
     [ "$(put_file "/etc/systemd/system/$name" "$u")" = changed ] && changed=1
     systemctl daemon-reload; systemctl enable --now "$name" >/dev/null
   done
-  if [ -f "$CFG/docker-daemon.json" ]; then
-    python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$CFG/docker-daemon.json" || die "bad docker-daemon.json"
-    if [ "$(put_file /etc/docker/daemon.json "$CFG/docker-daemon.json")" = changed ]; then
+  if [ -f "$DAEMON" ]; then
+    python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$DAEMON" || die "bad docker-daemon.json"
+    if [ "$(put_file /etc/docker/daemon.json "$DAEMON")" = changed ]; then
       say "docker daemon.json changed; restarting docker"; systemctl restart docker
     fi
   fi
@@ -170,10 +182,10 @@ cmd_cleanup() {
 
 cmd_check() {
   bash -n "$0" && say "script syntax ok"
-  [ -f "$CFG/relocations.conf" ] || die "missing relocations.conf"
-  awk '!/^[[:space:]]*(#|$)/ && !(($1=="bind" && NF>=4) || ($1=="require" && NF==3)) {print "bad line " NR ": " $0; bad=1} END{exit bad}' "$CFG/relocations.conf" || die "bad relocations.conf"
-  [ ! -f "$CFG/docker-daemon.json" ] || python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$CFG/docker-daemon.json"
-  local u; for u in "$CFG"/*.mount; do [ -e "$u" ] && { systemd-analyze verify "$u" 2>&1 | grep -v "^$" || true; }; done
+  [ -f "$RELOC" ] || die "missing $RELOC"
+  awk '!/^[[:space:]]*(#|$)/ && !(($1=="bind" && NF>=4) || ($1=="require" && NF==3)) {print "bad line " NR ": " $0; bad=1} END{exit bad}' "$RELOC" || die "bad $RELOC"
+  [ ! -f "$DAEMON" ] || python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$DAEMON"
+  local u; for u in "$CFG"/*.local.mount; do [ -e "$u" ] && { systemd-analyze verify "$u" 2>&1 | grep -v "^$" || true; }; done
   say "config ok"
 }
 

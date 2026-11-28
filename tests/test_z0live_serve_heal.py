@@ -21,7 +21,7 @@ def test_broker_reapplies_route_on_start_without_failing():
 
 def test_check_timer_is_declared_and_enabled():
     rows = {row['live']: row['source'] for row in
-            tomllib.loads((ROOT / 'config/host/groot.toml').read_text())['user']}
+            tomllib.loads((ROOT / 'config/host/desktop.example.toml').read_text())['user']}
     base = '~/.config/systemd/user/'
     assert rows[base + 'z0live-serve-check.service'] == 'config/systemd/user/z0live-serve-check.service'
     assert rows[base + 'z0live-serve-check.timer'] == 'config/systemd/user/z0live-serve-check.timer'
@@ -41,9 +41,9 @@ def _jq_filter() -> str:
 
 @pytest.mark.skipif(not shutil.which('jq'), reason='jq not installed')
 @pytest.mark.parametrize('web, present', [
-    ({'h.ts.net:8791': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:8791'}}}}, True),
-    ({'h.ts.net:18791': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:8791'}}}}, False),
-    ({'h.ts.net:8791': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:1'}}}}, False),
+    ({'h.example.ts.net:8791': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:8791'}}}}, True),
+    ({'h.example.ts.net:18791': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:8791'}}}}, False),
+    ({'h.example.ts.net:8791': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:1'}}}}, False),
     (None, False),
 ])
 def test_check_detects_missing_or_wrong_route(web, present):

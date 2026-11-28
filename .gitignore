@@ -31,6 +31,21 @@ config/sunshine/Sunshine.log
 .local/
 **/.local/state/dotfiles/
 
+# Local config (machine values: addresses, host names, paths, identity). The root
+# .env.local is covered by `.env.*` below; structured data is <name>.local.<ext> beside a
+# tracked <name>.example.<ext>. Only the examples are tracked; scripts/public-leak-check
+# guards the rest. See .env.example and MIGRATION.md.
+private.env
+*.local.yaml
+*.local.yml
+*.local.json
+*.local.toml
+*.local.conf
+config.local.*
+.gitconfig.local
+# Rendered by config/camilladsp/install.sh from *.example.* with the user's $HOME
+config/camilladsp/*.local.plist
+
 # Generic secret patterns
 .env
 .env.*
@@ -62,3 +77,11 @@ config/waybar/scripts/*.so
 # Unified theme manager: wire-step symlinks into the generated directory
 config/noctalia/colorschemes/Unified
 config/dunst/dunstrc.d/50-theme.conf
+
+# --- desktop runtime ---
+# Host copies of system-file templates (etc/fstab.example, *.example.mount).
+config/host/etc/fstab.local
+# service-watch writes OnFailure drop-ins on the host; instance ones (@<pid>, @<id>) are
+# host data, kept in private home hosts/desktop/systemd-user-generated/.
+config/systemd/user/*@?*.service.d/90-service-watch.conf
+*.local.mount

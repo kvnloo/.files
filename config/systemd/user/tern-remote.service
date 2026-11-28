@@ -6,7 +6,7 @@ Wants=network-online.target
 
 [Service]
 Type=exec
-ExecStart=/home/kvn/.local/bin/tern remote serve --user --access /home/kvn/.config/tern/access.toml --authorized-keys /home/kvn/.ssh/authorized_keys
+ExecStart=%h/.local/bin/tern remote serve --user --access %h/.config/tern/access.toml --authorized-keys %h/.ssh/authorized_keys
 Restart=on-failure
 RestartSec=2
 RestartPreventExitStatus=2

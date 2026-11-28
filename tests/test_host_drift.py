@@ -38,7 +38,7 @@ class DriftTests(unittest.TestCase):
         self.manifest()
 
     def manifest(self, extra='', scope='system', install='copy'):
-        (self.root / 'config/host/groot.toml').write_text(
+        (self.root / 'config/host/desktop.example.toml').write_text(
             f'[[{scope}]]\nlive={json.dumps(str(self.live))}\nsource="{self.source}"\n'
             f'scope="{scope}"\ninstall="{install}"\nowner="fixture"\nreason="test"\n{extra}')
 
@@ -62,8 +62,23 @@ class DriftTests(unittest.TestCase):
         self.live.unlink()
         self.assertEqual(self.run_audit()['drift'][0]['kind'], 'missing_file')
 
+    def test_private_overlay_render_compares_filled_source(self):
+        (self.root / self.source).write_text('HOST=${DESKTOP_TAILNET_IP}\n')
+        self.manifest('render="private-overlay"\n')
+        with patch.dict(drift.os.environ, {'DESKTOP_TAILNET_IP': '100.64.0.10'}):
+            self.live.write_text('HOST=100.64.0.10\n')
+            self.assertEqual(self.run_audit()['status'], 'clean')
+            self.live.write_text('HOST=100.64.0.99\n')
+            self.assertEqual(self.run_audit()['drift'][0]['kind'], 'changed_file')
+        with tempfile.TemporaryDirectory() as empty, \
+             patch.dict(drift.os.environ, {'DOTFILES_LOCAL_ENV': empty + '/.env.local'}):
+            drift.os.environ.pop('DESKTOP_TAILNET_IP', None)
+            report = self.run_audit()
+        self.assertEqual(report['drift'][0]['kind'], 'missing_private_key')
+        self.assertIn('DESKTOP_TAILNET_IP', report['drift'][0]['detail'])
+
     def test_missing_manifest_unknown_not_clean(self):
-        (self.root / 'config/host/groot.toml').unlink()
+        (self.root / 'config/host/desktop.example.toml').unlink()
         self.assertEqual(self.run_audit()['status'], 'unknown')
 
     def test_exhausted_command_deadline_is_unknown(self):
@@ -194,7 +209,7 @@ class DriftTests(unittest.TestCase):
         self.assertEqual(len(self.run_audit()['drift']), 1)
 
     def test_sysctl_values_and_pacnew(self):
-        self.live = self.etc / 'sysctl.d/99-groot.conf'
+        self.live = self.etc / 'sysctl.d/99-desktop.conf'
         self.live.parent.mkdir()
         (self.root / self.source).write_text('vm.swappiness = 42\n')
         self.live.write_text('vm.swappiness = 42\n')
@@ -319,7 +334,7 @@ class InstallerTests(unittest.TestCase):
                 path = source / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text('fixture\n')
-            (source / 'config/host/groot.toml').write_text('')
+            (source / 'config/host/desktop.example.toml').write_text('')
             with patch.object(installer.subprocess, 'check_output', return_value='\n'.join(installer.CLOSURE)), \
                  patch.object(installer.subprocess, 'run') as run:
                 self.assertEqual(installer.install(source, home, False), 0)
