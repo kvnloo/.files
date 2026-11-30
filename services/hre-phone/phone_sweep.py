@@ -34,6 +34,8 @@ chunks = [corpus[i:i + a.chunk] for i in range(0, len(corpus), a.chunk)]
 
 
 IDLE_S = 120   # phone-worker IDLE_S
+# Keep the existing S25 reserve; the S22 uses a dedicated labeling server.
+MIN_FREE_KB = {"s22": 800_000, "s25": 2_500_000}
 
 
 def gate_reason():
@@ -47,7 +49,8 @@ def gate_reason():
         def probe():
             return subprocess.run(["adb", "-s", a.gate_serial, "shell",
                                    "cat /proc/uptime; dumpsys telephony.registry | grep mCallState=; "
-                                   "dumpsys power | grep -E 'mLastUserActivityTime'"],
+                                   "dumpsys power | grep -E 'mLastUserActivityTime'; "
+                                   "dumpsys audio | grep -m1 'Actual mode'; grep MemAvailable /proc/meminfo"],
                                   capture_output=True, text=True, timeout=30).stdout
         out = probe()
         if ":" in a.gate_serial and "mCallState=" not in out:
@@ -63,6 +66,19 @@ def gate_reason():
         return "call state unavailable"
     if any(c != "0" for c in calls):
         return "phone is in a call"
+    # App calls (z0live/WebRTC, WhatsApp, Meet) never touch mCallState: the S25 ran out of memory during a z0live
+    # call on 11-27 and Android killed Tailscale. Audio mode catches every call; a memory floor protects the rest.
+    mode = re.search(r"Actual mode = (\w+)", out)
+    if not mode:
+        return "audio mode unavailable"
+    if mode[1] != "MODE_NORMAL":
+        return f"phone audio is in {mode[1]} (an app call)"
+    mem = re.search(r"MemAvailable:\s+(\d+) kB", out)
+    if not mem:
+        return "free memory unavailable"
+    minimum = MIN_FREE_KB[a.gate]
+    if int(mem[1]) < minimum:
+        return f"phone low on memory ({int(mem[1]) // 1024} MB free < {minimum // 1024} MB)"
     if a.gate == "s25":
         act = re.search(r"mLastUserActivityTime(?:\(excludingAttention\))?=(\d+)", out)
         try:
