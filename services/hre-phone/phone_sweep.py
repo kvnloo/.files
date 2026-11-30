@@ -34,7 +34,8 @@ chunks = [corpus[i:i + a.chunk] for i in range(0, len(corpus), a.chunk)]
 
 
 IDLE_S = 120   # phone-worker IDLE_S
-MIN_FREE_KB = 2_500_000   # pause below ~2.4 GB available on the phone
+# Keep the existing S25 reserve; the S22 uses a dedicated labeling server.
+MIN_FREE_KB = {"s22": 800_000, "s25": 2_500_000}
 
 
 def gate_reason():
@@ -75,8 +76,9 @@ def gate_reason():
     mem = re.search(r"MemAvailable:\s+(\d+) kB", out)
     if not mem:
         return "free memory unavailable"
-    if int(mem[1]) < MIN_FREE_KB:
-        return f"phone low on memory ({int(mem[1]) // 1024} MB free < {MIN_FREE_KB // 1024} MB)"
+    minimum = MIN_FREE_KB[a.gate]
+    if int(mem[1]) < minimum:
+        return f"phone low on memory ({int(mem[1]) // 1024} MB free < {minimum // 1024} MB)"
     if a.gate == "s25":
         act = re.search(r"mLastUserActivityTime(?:\(excludingAttention\))?=(\d+)", out)
         try:
