@@ -1,6 +1,6 @@
 [Unit]
 Description=Memory drift law: live memory policy must equal config/host/groot-memory-intent.toml
-Documentation=file:///mnt/zer0models/worktrees/files-live/scripts/memory-drift
+Documentation=https://github.com/kvnloo/.files/blob/master/scripts/memory-drift
 
 [Service]
 Type=oneshot

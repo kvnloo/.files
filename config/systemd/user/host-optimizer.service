@@ -1,7 +1,7 @@
 [Unit]
 Description=Local host/fleet performance learner and bounded CPU-policy regression repair
 After=default.target
-ConditionPathIsMountPoint=/mnt/zer0models
+ConditionPathIsMountPoint=%h/.local/share/zer0
 OnFailure=service-watch-failure@host-optimizer.service.service
 
 [Service]

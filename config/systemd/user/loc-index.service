@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh the loc directory index of /mnt/zer0models (the system plocate db prunes /mnt)
+Description=Refresh the loc directory index of %h/.local/share/zer0 (the system plocate db prunes /mnt)
 
 [Service]
 Type=oneshot

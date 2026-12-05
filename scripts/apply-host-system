@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Groot system policy: dry-run default; --audit is read-only; --oomd separate."""
+"""Desktop system policy: dry-run default; --audit is read-only; --oomd separate."""
 from __future__ import annotations
 import argparse
 import datetime
@@ -13,9 +13,13 @@ import socket
 import subprocess
 import tempfile
 import tomllib
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
 
 OBSOLETE = ('50-cursor.conf', '99-custom.conf', '99-performance-tuning.conf',
-            '99-z-memory-latency.conf', '99-zz-groot-memory.conf')
+            '99-z-memory-latency.conf', '99-zz-desktop-memory.conf')
 SCHEDULERS = ('60-io-scheduler.rules', '60-ioscheduler.rules')
 AUDIT_DIRS = ('etc/sysctl.d', 'etc/udev/rules.d', 'etc/systemd', 'etc/modprobe.d',
               'etc/security/limits.d', 'etc/kernel', 'etc/default', 'boot')
@@ -83,19 +87,20 @@ def audit(root):
     return 1 if errors else 0
 
 
-def load(source, oomd):
-    manifest = tomllib.loads((source / 'config/host/groot.toml').read_text())
+def load(source, oomd, real=False):
+    """real=True (deploying to /) requires every local = "required" entry's .local copy."""
+    manifest = tomllib.loads(private_overlay.host_manifest(source).read_text())
     entries = [e for e in manifest.get('system', []) if (e.get('stage') == 'oomd') == oomd]
     seen = set()
     for e in entries:
         live = Path(e['live'])
-        src = (source / e['source']).resolve(strict=True)
+        src = private_overlay.entry_source(source, e, real).resolve(strict=True)
         if (not live.is_absolute() or '..' in live.parts or not str(live).startswith('/etc/')
                 or not src.is_relative_to(source / 'config/host/etc')
                 or e['scope'] != 'system' or e['install'] != 'copy' or live in seen):
             raise ValueError(f'invalid system entry: {e["live"]}')
         seen.add(live)
-        e['payload'] = src.read_bytes()
+        e['payload'] = private_overlay.entry_bytes(source, e, real=real)
     if not entries:
         raise ValueError('no managed system entries')
     return entries
@@ -104,9 +109,9 @@ def load(source, oomd):
 def install(source, root, apply=False, oomd=False):
     source = source.resolve(strict=True)
     root = root.resolve(strict=True)
-    entries = load(source, oomd)
-    if root == Path('/') and socket.gethostname() != 'groot':
-        raise ValueError('real-root deployment is groot-only')
+    entries = load(source, oomd, real=root == Path('/'))
+    if root == Path('/') and socket.gethostname() != private_overlay.require('FLEET_DESKTOP_HOST')['FLEET_DESKTOP_HOST']:
+        raise ValueError('real-root deployment is desktop-only (FLEET_DESKTOP_HOST)')
     if root == Path('/') and apply and os.geteuid() != 0:
         raise PermissionError('--apply on real root requires sudo')
     # Refuse escaped destination parents before any write (fake roots included).
@@ -206,7 +211,7 @@ def install(source, root, apply=False, oomd=False):
             if actual_args != expected_args:
                 raise RuntimeError('earlyoom runtime arguments differ; explicit restart required')
             print('VERIFIED: earlyoom active; -m 5 -s 65; anchored harness/session avoid; no --prefer')
-            journal_changed = any(p == root / 'etc/systemd/journald.conf.d/50-groot-retention.conf' for p, _ in changes)
+            journal_changed = any(p.parent == root / 'etc/systemd/journald.conf.d' for p, _ in changes)
             if journal_changed:
                 print('RESTART: systemd-journald.service to activate approved retention policy')
                 subprocess.run(['systemctl', 'restart', 'systemd-journald.service'], check=True)

@@ -13,7 +13,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/workspace/hermes-home /home/kvn/.hermes /workspace/zer0/portfolios/chief-of-staff
+ReadWritePaths=/workspace/hermes-home %h/.hermes /workspace/zer0/portfolios/chief-of-staff
 
 [Install]
 WantedBy=default.target

@@ -248,7 +248,7 @@ Effective-file order is lexical basename across sysctl.d directories, with
 `/etc` replacing same-basename vendor files. `99-custom` sets swappiness180,
 ratios10/5; `99-performance-tuning` replaces them with150,20/10, overcommit1
 and unsupported CFS writes; `99-z-memory-latency` replaces swappiness150,
-watermark125, overcommit0 and bytes; `99-zz-groot-memory` finally replaces
+watermark125, overcommit0 and bytes; `99-zz-desktop-memory` finally replaces
 swappiness180, watermark200 and bytes. That predicts byte caps on reload, but
 the measured runtime was ratios20/10: file order alone does not prove runtime.
 `50-cursor.conf` contains only comments. `30-zram.rules` intentionally retains
@@ -460,7 +460,7 @@ or relief is too late. No minimum reclaim success is asserted from a request alo
 
 Packaged `00-journal-size.conf` limited the whole journal to50MiB; measured
 usage43.5MiB and missing same-day incident records justify a host override.
-Tracked `50-groot-retention.conf` sets SystemMaxUse=1G, SystemKeepFree=2G and
+Tracked `50-desktop-retention.conf` sets SystemMaxUse=1G, SystemKeepFree=2G and
 MaxRetentionSec=30day. One GiB is below1% of the132GiB root filesystem.
 The storage policy targets20GiB root free upstream; the smaller2GiB journald
 floor avoids discarding debugging history prematurely during an incident.

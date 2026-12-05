@@ -16,7 +16,7 @@ Managed sources: `config/host/etc/`, `config/host/groot.toml`; installer: `scrip
 
 | Setting | Observed live at inventory | Desired/staged action | Evidence / owner |
 | --- | --- | --- | --- |
-| Sysctl ownership | Five active local `.conf` files plus inactive `.pre-migration` backup | One tracked `99-groot.conf`; back up and retire old active files | Full per-key assignment chains in audit JSON |
+| Sysctl ownership | Five active local `.conf` files plus inactive `.pre-migration` backup | One tracked `99-desktop.conf`; back up and retire old active files | Full per-key assignment chains in audit JSON |
 | Dirty writeback | dirty_bytes0/background0, ratios20/10 despite later-on-disk byte policy | 268435456/67108864 byte limits; ratios become zero | Runtime divergence; installed CachyOS70 file already chooses256/64MiB |
 | Swappiness |180, conflicting older150 | Retain180 | Historical file refaults3.6e9 vs anon0.9e9; zram-only swap |
 | Watermark scale |200, conflicting older125 | Retain200, not claimed optimum | Historical36% direct reclaim |
@@ -117,7 +117,7 @@ VERIFIED: earlyoom active; -m 5 -s 65; anchored harness/session avoid; no --pref
 UNCHANGED: zram logical=ram resident=ram/2 zstd priority=200; no resize/reboot change
 ```
 
-Dirty ratios should read0 after byte settings. The script prints journal disk usage and merged journald configuration; later `50-groot-retention.conf` must show1G/2G/30day. It prints actual backup/changed/retired counts, not a fabricated fixed count.
+Dirty ratios should read0 after byte settings. The script prints journal disk usage and merged journald configuration; later `50-desktop-retention.conf` must show1G/2G/30day. It prints actual backup/changed/retired counts, not a fabricated fixed count.
 
 Restarts: **earlyoom only if its config changed; systemd-journald only if its config changed**, with logs and verification. No desktop, user manager, terminal, gateway, zram, mount, k3s or application restart. Performs sysctl --system, daemon-reload, udev reload and a narrow block-device trigger; never a USB or live-zram trigger. No journal vacuum command.
 
@@ -157,7 +157,7 @@ if receipt['stage'] == 'system':
     subprocess.run(['udevadm', 'control', '--reload'], check=True)
     if '/etc/default/earlyoom' in changed:
         subprocess.run(['systemctl', 'restart', 'earlyoom.service'], check=True)
-    if '/etc/systemd/journald.conf.d/50-groot-retention.conf' in changed:
+    if '/etc/systemd/journald.conf.d/50-desktop-retention.conf' in changed:
         subprocess.run(['systemctl', 'restart', 'systemd-journald.service'], check=True)
 else:
     subprocess.run(['oomctl', '--no-pager'], check=True)

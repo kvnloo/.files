@@ -6,12 +6,12 @@ Description=Capture Kevin's new re-explain complaints as owner corrections (inje
 
 [Service]
 Type=oneshot
-WorkingDirectory=/mnt/zer0models/workspace/zer0/data/operations/memory-replay-eval
+WorkingDirectory=%h/.local/share/zer0/workspace/zer0/data/operations/memory-replay-eval
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=/usr/bin/python3 /mnt/zer0models/workspace/zer0/data/operations/memory-replay-eval/capture.py
+ExecStart=/usr/bin/python3 %h/.local/share/zer0/workspace/zer0/data/operations/memory-replay-eval/capture.py
 Nice=19
 IOSchedulingClass=idle
 TimeoutStartSec=90min
 # Durable run receipt (journal rotates within hours): ~/.local/state/memory-services/receipts.jsonl
-ExecStopPost=-%h/.local/bin/memory-unit-receipt memory-corrections-capture.service /mnt/zer0models/workspace/zer0/data/operations/memory-replay-eval/capture-last-run.json
+ExecStopPost=-%h/.local/bin/memory-unit-receipt memory-corrections-capture.service %h/.local/share/zer0/workspace/zer0/data/operations/memory-replay-eval/capture-last-run.json

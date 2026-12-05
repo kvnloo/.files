@@ -28,6 +28,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 EXAMPLE_ENV = ".env.example"
 EXAMPLE_HOSTS = "config/hosts.example.yaml"
+HOST_MANIFEST = "config/host/desktop.example.toml"
 LEGACY_ENV = "~/.config/dotfiles/private.env"
 _VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
@@ -49,6 +50,40 @@ def env_file() -> Path:
 def hosts_file() -> Path:
     """The structured local host data in effect (it may not exist)."""
     return Path(os.environ.get("DOTFILES_LOCAL_HOSTS") or REPO / "config/hosts.local.yaml").expanduser()
+
+
+def local_copy(example: Path, required: bool = False) -> Path:
+    """The gitignored <name>.local.<ext> beside a committed <name>.example.<ext> when it
+    exists, else the example. required=True refuses the fallback: host data such as an
+    fstab has no safe default, so a missing local copy is an error."""
+    local = example.with_name(example.name.replace(".example", ".local", 1))
+    if local.exists():
+        return local
+    if required:
+        raise PrivateOverlayError(f"missing local copy {local} (template: {example.name})")
+    return example
+
+
+def host_manifest(repo: Path = REPO) -> Path:
+    """The desktop's managed-path manifest: desktop.local.toml, else the committed example."""
+    return local_copy(repo / HOST_MANIFEST)
+
+
+def entry_source(repo: Path, entry: dict, real: bool = True) -> Path:
+    """File a manifest entry deploys. local = "required" marks a template whose gitignored
+    .local copy holds the host's real bytes (disk UUIDs, mount points): a real deployment
+    refuses to fall back to the template; an offline render (real=False) may use it."""
+    source = repo / entry["source"]
+    return local_copy(source, required=real) if entry.get("local") == "required" else source
+
+
+def entry_bytes(repo: Path, entry: dict, data: bytes | None = None, real: bool = True) -> bytes:
+    """Bytes as deployed: entry_source() read (or the given generated data), with every
+    ${KEY} filled when render = "private-overlay"."""
+    data = entry_source(repo, entry, real).read_bytes() if data is None else data
+    if entry.get("render") == "private-overlay":
+        data = expand(data.decode()).encode()
+    return data
 
 
 def parse_env(text: str, source: str = ".env.local") -> dict:

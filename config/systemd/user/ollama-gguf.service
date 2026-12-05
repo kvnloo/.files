@@ -2,13 +2,13 @@
 Description=GPU-accelerated GGUF inference via Ollama
 After=network-online.target
 Wants=network-online.target
-RequiresMountsFor=/mnt/zer0models
+RequiresMountsFor=%h/.local/share/zer0
 
 [Service]
-ExecStart=/mnt/zer0models/zer0-models/runtime/ollama-0.33.2/bin/ollama serve
-Environment=HOME=/home/kvn
+ExecStart=%h/.local/share/zer0/zer0-models/runtime/ollama-0.33.2/bin/ollama serve
+Environment=HOME=%h
 Environment=OLLAMA_HOST=127.0.0.1:11435
-Environment=OLLAMA_MODELS=/mnt/zer0models/zer0-models/ollama
+Environment=OLLAMA_MODELS=%h/.local/share/zer0/zer0-models/ollama
 Restart=on-failure
 RestartSec=3
 

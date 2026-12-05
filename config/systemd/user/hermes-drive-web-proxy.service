@@ -5,7 +5,7 @@ Requires=hermes-web.service
 
 [Service]
 Type=simple
-ExecStart=/home/kvn/.hermes/hermes-agent/venv/bin/python /workspace/zer0/portfolios/chief-of-staff/scripts/tailnet_dashboard_proxy.py
+ExecStart=%h/.hermes/hermes-agent/venv/bin/python /workspace/zer0/portfolios/chief-of-staff/scripts/tailnet_dashboard_proxy.py
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=true

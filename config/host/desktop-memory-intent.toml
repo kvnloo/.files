@@ -1,4 +1,4 @@
-# groot memory policy: the EFFECTIVE values scripts/memory-drift requires (L10).
+# Desktop memory policy: the EFFECTIVE values scripts/memory-drift requires (L10).
 # One row per declared key. `owner` = the drop-in file name that must win for that key;
 # a later-sorting file or a set-property residue that wins instead is drift.
 # Groups follow the apply order of INFRA-1/2/4 (2026-10-27): base (already live before

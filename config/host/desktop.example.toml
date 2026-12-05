@@ -1,5 +1,5 @@
-# Groot managed path inventory. Activation is preserved; secrets remain private.
-user_release_closure = ["scripts/workspace_flow.py", "scripts/workspace_routines.py", "scripts/dash-log-watch-model.py", "scripts/service-watch-confirm.ts", "scripts/worktree-reaper.py", "scripts/artifact-leases.py", "config/boat/secret-allowlist.json", "config/host/groot-memory-intent.toml", "scripts/fleet-steward", "scripts/fleet_steward_capacity.py", "scripts/host_experiments.py", "scripts/fleet_paths.py", "config/fleet/storage.toml"]
+# Desktop managed path inventory (template). The installers read the gitignored desktop.local.toml beside this file when it exists; the owner's copy lives in the private home repo under hosts/desktop/. Activation is preserved; secrets remain private.
+user_release_closure = ["scripts/workspace_flow.py", "scripts/workspace_routines.py", "scripts/dash-log-watch-model.py", "scripts/service-watch-confirm.ts", "scripts/worktree-reaper.py", "scripts/artifact-leases.py", "config/boat/secret-allowlist.json", "config/host/desktop-memory-intent.toml", "scripts/fleet-steward", "scripts/fleet_steward_capacity.py", "scripts/host_experiments.py", "scripts/fleet_paths.py", "config/fleet/storage.toml"]
 user_retired_files = [
   { live = "~/.config/systemd/user/agent.slice.d/70-owner-speed-20261106.conf", sha256 = "bc827de897fcf649a9d6bfa88d91e2d8ed7f464366637f9552c50e2701d23ee7", reason = "X2b 2026-11-07: owner 2026-11-06 values folded into 60-oomd-desktop-guard.conf and 50-interactive-budget.conf." },
   { live = "~/.config/systemd/user/fleet-health.service.d/50-admission-owner.conf", sha256 = "e091e2d63607c8a036aa3091e4fb25dacaccf8fe6b700989bd73c5451a2e1a4c", reason = "Use the stamped fleet command; retire the stale admission worktree override." },
@@ -62,7 +62,7 @@ source = "scripts/loc"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "L0 locate lever for agents (AgentSys Track F): basename index of /mnt/zer0models, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
+reason = "L0 locate lever for agents (AgentSys Track F): basename index of $ZER0_STORAGE_ROOT, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
 
 [[user]]
 live = "~/.config/systemd/user/loc-index.service"
@@ -70,7 +70,7 @@ source = "config/systemd/user/loc-index.service"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "L0 locate lever for agents (AgentSys Track F): basename index of /mnt/zer0models, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
+reason = "L0 locate lever for agents (AgentSys Track F): basename index of $ZER0_STORAGE_ROOT, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
 
 [[user]]
 live = "~/.config/systemd/user/loc-index.timer"
@@ -78,7 +78,7 @@ source = "config/systemd/user/loc-index.timer"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "L0 locate lever for agents (AgentSys Track F): basename index of /mnt/zer0models, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
+reason = "L0 locate lever for agents (AgentSys Track F): basename index of $ZER0_STORAGE_ROOT, which the system plocate db prunes; find over those roots exceeded 120 s, loc answers in ~0.1 s."
 
 [[user]]
 live = "~/.config/systemd/user/timers.target.wants/loc-index.timer"
@@ -1357,33 +1357,6 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "fcaec65b55fd954e561768060df70838e90ee195b88baa400da1df6b0b974a59"
 
 [[user]]
-live = "~/.config/systemd/user/agent-hermes-21128-1792861599.scope.d/90-service-watch.conf"
-source = "config/systemd/user/agent-hermes-21128-1792861599.scope.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "411c66df2c87c2a8f981578fb894e4430c408834f98511f22f45bf1a38e48307"
-
-[[user]]
-live = "~/.config/systemd/user/agent-omp-19454-1792861579.scope.d/90-service-watch.conf"
-source = "config/systemd/user/agent-omp-19454-1792861579.scope.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "904a2e500a89f0e882b62e3bb0eed875558ff6b14c858c52226edd5cfb60284c"
-
-[[user]]
-live = "~/.config/systemd/user/agent-omp-19454-control.scope.d/90-service-watch.conf"
-source = "config/systemd/user/agent-omp-19454-control.scope.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "45d252f5f52b4a909aa681d502bfb2006f7dd922160012b01e5652afaa68b3ac"
-
-[[user]]
 live = "~/.config/systemd/user/agent-resource-classify.service.d/90-service-watch.conf"
 source = "config/systemd/user/agent-resource-classify.service.d/90-service-watch.conf"
 scope = "user"
@@ -1607,33 +1580,6 @@ install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
 reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
 migration_sha256 = "b287e6027c06c1162595432d524be7647da48eec617cd5c87da82c5cd819a0c9"
-
-[[user]]
-live = "~/.config/systemd/user/dbus-:1.1-org.freedesktop.secrets@0.service.d/90-service-watch.conf"
-source = "config/systemd/user/dbus-:1.1-org.freedesktop.secrets@0.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "313326a1ccbfbdfe8d8395512f4192213e3836a6450dd114fcee14f0b9c6645d"
-
-[[user]]
-live = "~/.config/systemd/user/dbus-:1.11504-org.a11y.atspi.Registry@0.service.d/90-service-watch.conf"
-source = "config/systemd/user/dbus-:1.11504-org.a11y.atspi.Registry@0.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "169aa35364986c4eb073cfe6da300ad4b4f4f9436c93a5d8a34c175c3f8b4827"
-
-[[user]]
-live = "~/.config/systemd/user/dbus-:1.56-org.a11y.atspi.Registry@0.service.d/90-service-watch.conf"
-source = "config/systemd/user/dbus-:1.56-org.a11y.atspi.Registry@0.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "e8cb7f05cfbe76f63af0793da023cff670e3433b80b0fd020872ea1a1f3d6e74"
 
 [[user]]
 live = "~/.config/systemd/user/dbus-broker.service.d/90-service-watch.conf"
@@ -1958,24 +1904,6 @@ install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
 reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
 migration_sha256 = "6169f1885b2671c01477b9ae426d018f32764e5eccd232f3954a77f789b5d7be"
-
-[[user]]
-live = "~/.config/systemd/user/fettl-shadow-summary-final-20261025.service.d/90-service-watch.conf"
-source = "config/systemd/user/fettl-shadow-summary-final-20261025.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "c07a5c3795b9e872d6388cf4ff1612a0c43f723f2bc5f8db7dfc3fe196581a6c"
-
-[[user]]
-live = "~/.config/systemd/user/fettl-shadow-summary-final-20261025.timer.d/90-service-watch.conf"
-source = "config/systemd/user/fettl-shadow-summary-final-20261025.timer.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "db5320a8d28c6148349f85bce3f5143a60a9a1110740fcd3490708ed86bf4fa1"
 
 
 [[user]]
@@ -2573,15 +2501,6 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "f5ac30d1f79ec7a5bc8e4e10fcf4bb0395b1d9673a7055f6d7b965768bec8920"
 
 [[user]]
-live = "~/.config/systemd/user/run-p2905047-i2921678.service.d/90-service-watch.conf"
-source = "config/systemd/user/run-p2905047-i2921678.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "56d3902ed759b2fb43f7b1bbf5cdfd95cb99005016fe2f6a3869a9564a8420ac"
-
-[[user]]
 live = "~/.config/systemd/user/service-watch-heartbeat.service.d/90-service-watch.conf"
 source = "config/systemd/user/service-watch-heartbeat.service.d/90-service-watch.conf"
 scope = "user"
@@ -2934,24 +2853,6 @@ reason = "Enable the approved managed storage reserve timer."
 migration_sha256 = "285c24f631734febbcd05668d5bc3d9abf2b74371c30309f393e64f8466c48e3"
 
 [[user]]
-live = "~/.config/systemd/user/tmux-spawn-35240a0f-c94f-41f6-8465-56a09b3f30d6.scope.d/90-service-watch.conf"
-source = "config/systemd/user/tmux-spawn-35240a0f-c94f-41f6-8465-56a09b3f30d6.scope.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "068275f42ccc679a17b203c4b14fa42570715c3526a64c4a391d7aa4081752ec"
-
-[[user]]
-live = "~/.config/systemd/user/tmux-spawn-4ee3b051-1083-4d74-b0db-0b4109fcc230.scope.d/90-service-watch.conf"
-source = "config/systemd/user/tmux-spawn-4ee3b051-1083-4d74-b0db-0b4109fcc230.scope.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "25c6feefb91cf7d36bac331f67d2ca68c5903c67a6e3e755f588e6243fbadf44"
-
-[[user]]
 live = "~/.config/systemd/user/tmux.service.d/90-service-watch.conf"
 source = "config/systemd/user/tmux.service.d/90-service-watch.conf"
 scope = "user"
@@ -2995,24 +2896,6 @@ install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
 reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
 migration_sha256 = "fae1b99744998a297793d026b3e862bc95f540c382613be5d1a8eaea862bae49"
-
-[[user]]
-live = "~/.config/systemd/user/wayland-session-bindpid@5058.service.d/90-service-watch.conf"
-source = "config/systemd/user/wayland-session-bindpid@5058.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "ee8c752371e92e4edb65657410d9de878a66749f341a57f916dcbcbc2814fe16"
-
-[[user]]
-live = "~/.config/systemd/user/wayland-session-bindpid@622972.service.d/90-service-watch.conf"
-source = "config/systemd/user/wayland-session-bindpid@622972.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "ec07af01c98399aaf2f6b9dfbce63e39d4af08add024bd76dd22a087206ed432"
 
 [[user]]
 live = "~/.config/systemd/user/wayland-wm-env@hyprland.desktop.service.d/90-service-watch.conf"
@@ -3085,33 +2968,6 @@ install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
 reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
 migration_sha256 = "b9933b0c15fafe8fc573caa881e79d2db9178da0294ca42edbd51bc57273b358"
-
-[[user]]
-live = "~/.config/systemd/user/worktree-fixtures-once-20261024.service.d/90-service-watch.conf"
-source = "config/systemd/user/worktree-fixtures-once-20261024.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "561a9e58836e3589360d507d7c755eab4cf142410f31a0e27b477c907929ceb9"
-
-[[user]]
-live = "~/.config/systemd/user/worktree-reaper-once-20261024.service.d/90-service-watch.conf"
-source = "config/systemd/user/worktree-reaper-once-20261024.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "c2415cc38f4dcedc6447f2b667ac57aa581f855f4b13becdf204bc7be84753e8"
-
-[[user]]
-live = "~/.config/systemd/user/worktree-reaper-resume-20261025-r2.service.d/90-service-watch.conf"
-source = "config/systemd/user/worktree-reaper-resume-20261025-r2.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "078b6c26dc99894761de5294d62f8a78f859aaef0f62c1e0d6f3e9cfeda47ba5"
 
 [[user]]
 live = "~/.config/systemd/user/worktree-reaper.timer.d/90-service-watch.conf"
@@ -3294,15 +3150,6 @@ reason = "Preserve existing declaration and enablement without restart; host-hyg
 migration_sha256 = "75730afc3ddd04cc35fbd8bce7c8b6256170d73f144488dcc40aea5970a6778b"
 
 [[user]]
-live = "~/.config/systemd/user/z0int-choice-30800133fdabf8c0f46da0dcb00a7128871a6838b3ea54fc9aa4468ef731cd9c.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-choice-30800133fdabf8c0f46da0dcb00a7128871a6838b3ea54fc9aa4468ef731cd9c.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "9c8c1dfc8896b96167e8481a2354d9dc74e52009b891b47168c1f67435600de9"
-
-[[user]]
 live = "~/.config/systemd/user/z0int-loop-tick.service.d/20-shadow-learning.conf"
 source = "config/systemd/user/z0int-loop-tick.service.d/20-shadow-learning.conf"
 scope = "user"
@@ -3354,258 +3201,6 @@ install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
 reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
 migration_sha256 = "a20994807f3778373e681a915923b171d7b973340a4204cd22809c84689c5f34"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@0-4097-5890_20814-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@0-4097-5890_20814-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "a284a141669234a6c8e072701488e1d884a30ec3c796a0b66d03a3263302db79"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@1-12289-19699_33852-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@1-12289-19699_33852-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "0dc7281dbfc22e8c45b138df45fd4c2a5112d904d2b7df17f2e67e07abc2389e"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@104-65550-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@104-65550-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "4a6cfd29af9e043c141d20004475f9bf74173f51563ee462cd0c365cfa059def"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@105-28684-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@105-28684-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "023955e3ab9ce34962bb2256a8206a8b60ca2dd3e59a1d6aaa2880912c56348c"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@106-53346-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@106-53346-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "f122fa1478d1d7e83ad64610fb38ed1cbbdd7edba3638724b71952d32a4c0f50"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@107-8200-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@107-8200-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "b282a82d1c46f8bbf07eb9a1240398cd6d463c158aeacea948a4c8ae9a81515e"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@108-28685-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@108-28685-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "ce833509924f9af36cca3cd1ab3468fce0a447d9628d899c7ee1e9fa4ddf6442"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@109-57356-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@109-57356-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "3cd5822ba41ee04accac7c85266bb9259a5ee240f7a21330c242893a65898674"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@112-12325-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@112-12325-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "05477362cf56a4431daebe656f954949a9d7c98d850638c682573c7d1c1f7607"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@113-28686-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@113-28686-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "3939563621edaa4c63d9dcfcf5033da86677169b0674094983c6eda80d24ef5a"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@137-69643-3741239_3698641-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@137-69643-3741239_3698641-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "f0751876154f2bb90f0f1fb7ba86c8bdff4edd98ee08d5ae5901805247e6361a"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@167-61460-3741239_3698641-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@167-61460-3741239_3698641-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "1945896bbc95854786b8eed3f5be1213b52d097e4008db1d428a3ab04b8d81eb"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@19-49165-2613112_2642069-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@19-49165-2613112_2642069-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "ce8c1d0010e68a08c0d576c64e70628337a94a31cef260a5928c670c314488f4"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@194-69647-650302_4870552-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@194-69647-650302_4870552-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "e35071169ce8409e11cad99950c484a232e5be0a0e5f434a174b5dcc9c6eec0e"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@205-16413-969048_5147489-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@205-16413-969048_5147489-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "dc8648591c0b77685e4b9fe3c3e01a5276264f53328e803c9f4a1a2816ecf269"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@207-17-1053631_5252494-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@207-17-1053631_5252494-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "8d1992fe9223a2932487cb6ded72483f3c060a6800a0c0af36e8b422c967870a"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@208-57362-1098074_5317021-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@208-57362-1098074_5317021-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "8d5403909d96a35ec540e7a558719f377648d143f0335f82b15084f53bf08d08"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@209-69704-1306589_5482932-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@209-69704-1306589_5482932-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "f890ce2ccce3f2639aa68a447c5c99b5009c7bfb159446e107b7f0e56cc40f3a"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@211-77845-1349863_5535882-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@211-77845-1349863_5535882-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "3dd32caeda59efbbec2158c8b9cf64bdc708c87a4ba13372d44c532d05b532fe"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@212-69705-1353024_5547467-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@212-69705-1353024_5547467-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "486a98a8d8a2ef9bc28904e4b163b822949ae0131a88ee39716ba7a20f8fdb81"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@213-12330-1824201_6042193-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@213-12330-1824201_6042193-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "f6c5cf16d29aa21ddd5bc81aa2ec1fa02131651568f78e171c8b3aa543ade30c"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@214-57363-1826214_6000279-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@214-57363-1826214_6000279-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "1ff158b0deb47d02a580cabcd3505327b4bbfd60271508b3bad952a66bd8b056"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@222-49174-2236686_6448042-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@222-49174-2236686_6448042-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "deeba60740dcad0c7826c9232497eceae2171220810c5569e752823b5212c4f5"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@223-36875-2236686_6448042-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@223-36875-2236686_6448042-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "f6ab1dcc5e45864e8ec2040f749c74b9cc3b357a01b8c4754164eeb4f470edad"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@26-53342-3310942_3288526-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@26-53342-3310942_3288526-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "26f069624063571ca8b5f56e590b9d59f8ef10f04fd233b3e10c2cccde27056f"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@37-24588-3328760_3351227-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@37-24588-3328760_3351227-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "2498ea5428b1698c47409c06a0809ca7e9b616206a3104b9789510f5905fa0b0"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@85-36872-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@85-36872-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "f91bcf42eaae0ed8f203c1c548cebc006d7711cfd5249eda545d743a32beeda0"
-
-[[user]]
-live = "~/.config/systemd/user/z0int-memory-mcp@89-9-3449065_3423058-1000.service.d/90-service-watch.conf"
-source = "config/systemd/user/z0int-memory-mcp@89-9-3449065_3423058-1000.service.d/90-service-watch.conf"
-scope = "user"
-install = "symlink-stamped"
-owner = "scripts/apply-agent-oom"
-reason = "Preserve existing declaration and enablement without restart; host-hygiene/REPORT.md and DESKTOP-ADMISSION.md user audit."
-migration_sha256 = "fce9c93ecdc6a7a5989124a0281037a2af40aac7a7521cc1216f0d30b03e9dd4"
 
 [[user]]
 live = "~/.config/systemd/user/z0int-policy.service.d/30-live-home.conf"
@@ -3941,7 +3536,7 @@ reason = "Automatic 30-minute drift reporting; docs/fleet/DESKTOP-ADMISSION.md."
 
 [[user]]
 live = "~/.config/z0-guard/state.json"
-source = "config/host/z0-guard-state.json"
+source = "config/host/z0-guard-state.example.json"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/install-host-drift"
@@ -4110,7 +3705,8 @@ reason = "Only the Jev consumer receives the TypeSafe runtime credential."
 
 [[system]]
 live = "/etc/fstab"
-source = "config/host/etc/fstab"
+source = "config/host/etc/fstab.example"
+local = "required"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4165,8 +3761,8 @@ owner = "scripts/apply-host-system"
 reason = "Preserve observed host configuration; docs/fleet/DESKTOP-ADMISSION.md system-layer audit"
 
 [[system]]
-live = "/etc/sysctl.d/99-groot.conf"
-source = "config/host/etc/sysctl.d/99-groot.conf"
+live = "/etc/sysctl.d/99-desktop.conf"
+source = "config/host/etc/sysctl.d/99-desktop.conf"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4192,6 +3788,7 @@ reason = "Preserve observed host configuration; docs/fleet/DESKTOP-ADMISSION.md 
 [[system]]
 live = "/etc/systemd/system/docker.service.d/10-z0-storage.conf"
 source = "config/host/etc/systemd/system/docker.service.d/10-z0-storage.conf"
+render = "private-overlay"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4222,8 +3819,9 @@ owner = "scripts/apply-host-system"
 reason = "Preserve observed host configuration; docs/fleet/DESKTOP-ADMISSION.md system-layer audit"
 
 [[system]]
-live = "/etc/systemd/system/mnt-zer0models.mount"
-source = "config/host/etc/systemd/system/mnt-zer0models.mount"
+live = "/etc/systemd/system/srv-zer0.mount"
+source = "config/host/etc/systemd/system/storage.example.mount"
+local = "required"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4232,6 +3830,7 @@ reason = "Preserve observed host configuration; docs/fleet/DESKTOP-ADMISSION.md 
 [[system]]
 live = "/etc/systemd/system/ollama.service.d/model-store.conf"
 source = "config/host/etc/systemd/system/ollama.service.d/model-store.conf"
+render = "private-overlay"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4249,6 +3848,7 @@ stage = "oomd"
 [[system]]
 live = "/etc/systemd/system/tern-remote-refresh.service"
 source = "config/host/etc/systemd/system/tern-remote-refresh.service"
+render = "private-overlay"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4265,6 +3865,7 @@ reason = "Preserve observed host configuration; docs/fleet/DESKTOP-ADMISSION.md 
 [[system]]
 live = "/etc/systemd/system/tern-remote.service"
 source = "config/host/etc/systemd/system/tern-remote.service"
+render = "private-overlay"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4340,6 +3941,7 @@ reason = "Preserve package backup deviation observed 2026-10-24; DESKTOP-ADMISSI
 [[system]]
 live = "/etc/default/atop"
 source = "config/host/etc/default/atop"
+render = "private-overlay"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4381,8 +3983,8 @@ reason = "Propagate7GiB reclaim reserve; future manager OOMScoreAdjust0, no rest
 effective = { MemoryMin = "7516192768", MemoryLow = "7516192768" }
 
 [[system]]
-live = "/etc/systemd/journald.conf.d/50-groot-retention.conf"
-source = "config/host/etc/systemd/journald.conf.d/50-groot-retention.conf"
+live = "/etc/systemd/journald.conf.d/50-desktop-retention.conf"
+source = "config/host/etc/systemd/journald.conf.d/50-desktop-retention.conf"
 scope = "system"
 install = "copy"
 owner = "scripts/apply-host-system"
@@ -4690,33 +4292,33 @@ migration_sha256 = "00b4550b9e4e84095eecd2877ebb487959972b6aeda3a0f94557e19ba6f4
 # timer stay installed for a manual `systemctl --user start ctx-import.service`. memory-services-20261027.
 
 [[pending_action]]
-paths = ["/etc/default/earlyoom", "/etc/sysctl.d/99-groot.conf", "/etc/systemd/journald.conf.d/50-groot-retention.conf", "/etc/systemd/system/user-1000.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/user.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/user@1000.service.d/70-desktop-reserve.conf", "/etc/systemd/zram-generator.conf", "vm.dirty_bytes", "vm.dirty_background_bytes", "net.ipv4.conf.all.rp_filter", "net.ipv4.conf.default.rp_filter", "net.netfilter.nf_conntrack_max", "user-1000.slice", "user.slice", "user@1000.service"]
+paths = ["/etc/default/earlyoom", "/etc/sysctl.d/99-desktop.conf", "/etc/systemd/journald.conf.d/50-desktop-retention.conf", "/etc/systemd/system/user-1000.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/user.slice.d/70-desktop-reserve.conf", "/etc/systemd/system/user@1000.service.d/70-desktop-reserve.conf", "/etc/systemd/zram-generator.conf", "vm.dirty_bytes", "vm.dirty_background_bytes", "net.ipv4.conf.all.rp_filter", "net.ipv4.conf.default.rp_filter", "net.netfilter.nf_conntrack_max", "user-1000.slice", "user.slice", "user@1000.service"]
 owner = "scripts/apply-host-system"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --apply"
+command = "cd \"$ZER0_STORAGE_ROOT/worktrees/files-live\" && sudo scripts/apply-host-system --apply"
 reason = "ROOT-APPLY.md stage 3; root activation remains pending. Preserve zram capacity; never restart the user manager or desktop."
 
 [[pending_action]]
 paths = ["/etc/systemd/system/-.slice.d/99-host-oomd.conf", "/etc/systemd/system/system.slice.d/99-host-oomd.conf", "/etc/systemd/system/user-1000.slice.d/99-host-oomd.conf", "/etc/systemd/system/user.slice.d/99-host-oomd.conf", "/etc/systemd/system/user@1000.service.d/99-host-oomd.conf", "system.slice"]
 owner = "scripts/apply-host-system"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --oomd --apply"
+command = "cd \"$ZER0_STORAGE_ROOT/worktrees/files-live\" && sudo scripts/apply-host-system --oomd --apply"
 reason = "ROOT-APPLY.md stage 2 precedes stage 3; remove broad oomd candidates without disabling hard caps or claiming global OOM protection."
 
 [[pending_action]]
 paths = ["session.slice"]
 owner = "scripts/setup-k3s.sh"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/setup-k3s.sh server && sudo systemctl is-active k3s.service && sudo systemctl show kubepods.slice -p MemoryMax"
+command = "cd \"$ZER0_STORAGE_ROOT/worktrees/files-live\" && sudo scripts/setup-k3s.sh server && sudo systemctl is-active k3s.service && sudo systemctl show kubepods.slice -p MemoryMax"
 reason = "ROOT-APPLY.md stage 4 requires workload checkpoints and an approved k3s restart window; current largest pod cap violates the desktop reserve guard. Re-observe actual Allocatable and cgroup cap after activation."
 
 [[pending_action]]
 paths = ["/etc/locale.gen.pacnew", "/etc/mkinitcpio.conf.pacnew", "/etc/pacman.d/cachyos-mirrorlist.pacnew", "/etc/pacman.d/cachyos-v3-mirrorlist.pacnew", "/etc/pacman.d/cachyos-v4-mirrorlist.pacnew", "/etc/pacman.d/mirrorlist.pacnew", "/etc/resolv.conf.pacnew", "/etc/tpm2-tss/fapi-profiles/P_ECCP384SHA384.json.pacnew", "/etc/tpm2-tss/fapi-profiles/P_RSA3072SHA384.json.pacnew"]
 owner = "operator package configuration review"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --audit"
+command = "cd \"$ZER0_STORAGE_ROOT/worktrees/files-live\" && sudo scripts/apply-host-system --audit"
 reason = "ROOT-APPLY.md stage 1 inventories nine exact upgrade leftovers for deliberate per-file review; audit is read-only, not a merge or deletion. Do not replace generated resolver, mirror, boot or TPM state blindly."
 
 [[pending_action]]
 paths = ["/etc/NetworkManager/system-connections", "/etc/audit/plugins.d", "/etc/cni/net.d", "/etc/credstore", "/etc/credstore.encrypted", "/etc/cryptsetup-keys.d", "/etc/cups/ssl", "/etc/pacman.d/gnupg/crls.d", "/etc/pacman.d/gnupg/openpgp-revocs.d", "/etc/pacman.d/gnupg/private-keys-v1.d", "/etc/polkit-1/rules.d", "/etc/sudoers.d"]
 owner = "scripts/apply-host-system"
-command = "cd /mnt/zer0models/worktrees/files-live && sudo scripts/apply-host-system --audit"
+command = "cd \"$ZER0_STORAGE_ROOT/worktrees/files-live\" && sudo scripts/apply-host-system --audit"
 reason = "ROOT-APPLY.md stage 1 closes permission-limited inventory gaps without printing credential values; unreadable paths remain unknown until audited."
 
 [[user]]
@@ -4805,7 +4407,7 @@ source = "scripts/memory-drift"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "INFRA-1 2026-10-27: memory drift law (L10) compares effective cgroup/systemd values with config/host/groot-memory-intent.toml; the timer is the cold-boot gate."
+reason = "INFRA-1 2026-10-27: memory drift law (L10) compares effective cgroup/systemd values with config/host/desktop-memory-intent.toml; the timer is the cold-boot gate."
 
 [[user]]
 live = "~/.config/systemd/user/memory-drift.service"
@@ -4813,7 +4415,7 @@ source = "config/systemd/user/memory-drift.service"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "INFRA-1 2026-10-27: memory drift law (L10) compares effective cgroup/systemd values with config/host/groot-memory-intent.toml; the timer is the cold-boot gate."
+reason = "INFRA-1 2026-10-27: memory drift law (L10) compares effective cgroup/systemd values with config/host/desktop-memory-intent.toml; the timer is the cold-boot gate."
 
 [[user]]
 live = "~/.config/systemd/user/memory-drift.timer"
@@ -4821,7 +4423,7 @@ source = "config/systemd/user/memory-drift.timer"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "INFRA-1 2026-10-27: memory drift law (L10) compares effective cgroup/systemd values with config/host/groot-memory-intent.toml; the timer is the cold-boot gate."
+reason = "INFRA-1 2026-10-27: memory drift law (L10) compares effective cgroup/systemd values with config/host/desktop-memory-intent.toml; the timer is the cold-boot gate."
 
 [[user]]
 live = "~/.config/systemd/user/memory-drift.service.d/90-service-watch.conf"
@@ -4829,7 +4431,7 @@ source = "config/systemd/user/memory-drift.service.d/90-service-watch.conf"
 scope = "user"
 install = "symlink-stamped"
 owner = "scripts/apply-agent-oom"
-reason = "INFRA-1 2026-10-27: memory drift law (L10) compares effective cgroup/systemd values with config/host/groot-memory-intent.toml; the timer is the cold-boot gate."
+reason = "INFRA-1 2026-10-27: memory drift law (L10) compares effective cgroup/systemd values with config/host/desktop-memory-intent.toml; the timer is the cold-boot gate."
 
 [[user]]
 live = "~/.config/systemd/user/wayland-wm@hyprland.desktop.service.d/60-ui-tier.conf"

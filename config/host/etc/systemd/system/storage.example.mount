@@ -1,0 +1,15 @@
+# Template for the bulk model-store mount ($ZER0_STORAGE_ROOT). scripts/apply-host-system
+# installs the gitignored storage.local.mount instead and refuses to run without it. A mount
+# unit's name must match its Where= path, so desktop.local.toml names the live file.
+[Unit]
+Description=Zer0 large model store
+Before=ollama.service
+
+[Mount]
+What=/dev/disk/by-uuid/00000000-0000-0000-0000-000000000003
+Where=/srv/zer0
+Type=btrfs
+Options=noatime,compress=zstd:3
+
+[Install]
+WantedBy=multi-user.target

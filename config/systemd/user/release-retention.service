@@ -1,6 +1,6 @@
 [Unit]
 Description=Offload unused stamped releases while preserving live and rollback trees
-ConditionPathIsMountPoint=/mnt/zer0models
+ConditionPathIsMountPoint=%h/.local/share/zer0
 
 [Service]
 Type=oneshot
