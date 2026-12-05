@@ -339,8 +339,8 @@ bindsym XF86AudioPrev  exec playerctl previous
 
 # Start dictation on key press
 bindsym --no-repeat code134 exec --no-startup-id \
-  /home/kvn/workspace/whisper/bin/python \
-  /home/kvn/workspace/whisper/whisper_dictation.py \
+  $HOME/workspace/whisper/bin/python \
+  $HOME/workspace/whisper/whisper_dictation.py \
   --model small \
   --device cpu \
   --compute-type int8

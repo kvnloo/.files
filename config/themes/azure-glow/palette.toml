@@ -47,5 +47,5 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-blue"
-preview = "/mnt/zer0models/themes/omarchy/azure-glow/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/azure-glow/backgrounds"
+preview = "omarchy/azure-glow/preview.png"
+wallpapers = "omarchy/azure-glow/backgrounds"

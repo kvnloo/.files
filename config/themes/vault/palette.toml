@@ -47,5 +47,5 @@ color15 = "#f4e9d7"
 
 [extras]
 icon_theme = "Yaru-wartybrown"
-preview = "/mnt/zer0models/themes/omarchy/vault/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/vault/backgrounds"
+preview = "omarchy/vault/preview.png"
+wallpapers = "omarchy/vault/backgrounds"

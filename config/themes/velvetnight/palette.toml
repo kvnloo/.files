@@ -48,5 +48,5 @@ color15 = "#c7d3e0"
 [extras]
 icon_theme = "Yaru-red"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/velvetnight/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/velvetnight/backgrounds"
+preview = "omarchy/velvetnight/preview.png"
+wallpapers = "omarchy/velvetnight/backgrounds"

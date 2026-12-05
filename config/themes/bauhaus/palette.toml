@@ -47,4 +47,4 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-blue-dark"
-wallpapers = "/mnt/zer0models/themes/omarchy/bauhaus/backgrounds"
+wallpapers = "omarchy/bauhaus/backgrounds"

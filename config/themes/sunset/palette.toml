@@ -48,4 +48,4 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-yellow"
 nvim_colorscheme = "aether"
-wallpapers = "/mnt/zer0models/themes/omarchy/sunset/backgrounds"
+wallpapers = "omarchy/sunset/backgrounds"

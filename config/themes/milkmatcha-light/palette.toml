@@ -47,4 +47,4 @@ color15 = "#6b5642"
 
 [extras]
 icon_theme = "Yaru-sage"
-wallpapers = "/mnt/zer0models/themes/omarchy/milkmatcha-light/backgrounds"
+wallpapers = "omarchy/milkmatcha-light/backgrounds"

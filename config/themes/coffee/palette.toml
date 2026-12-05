@@ -47,5 +47,5 @@ color15 = "#fff3ea"
 
 [extras]
 icon_theme = "Yaru-red"
-preview = "/mnt/zer0models/themes/omarchy/coffee/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/coffee/backgrounds"
+preview = "omarchy/coffee/preview.png"
+wallpapers = "omarchy/coffee/backgrounds"

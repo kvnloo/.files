@@ -48,5 +48,5 @@ color15 = "#cdd6f4"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/rainynight/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/rainynight/backgrounds"
+preview = "omarchy/rainynight/preview.png"
+wallpapers = "omarchy/rainynight/backgrounds"

@@ -48,4 +48,4 @@ color15 = "#f0e9ec"
 [extras]
 icon_theme = "Yaru-wartybrown"
 nvim_colorscheme = "pixel"
-wallpapers = "/mnt/zer0models/themes/omarchy/tycho/backgrounds"
+wallpapers = "omarchy/tycho/backgrounds"

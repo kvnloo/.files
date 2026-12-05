@@ -47,5 +47,5 @@ color15 = "#f4deea"
 
 [extras]
 icon_theme = "Yaru-wartybrown"
-preview = "/mnt/zer0models/themes/omarchy/castle-on-a-lake/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/castle-on-a-lake/backgrounds"
+preview = "omarchy/castle-on-a-lake/preview.png"
+wallpapers = "omarchy/castle-on-a-lake/backgrounds"

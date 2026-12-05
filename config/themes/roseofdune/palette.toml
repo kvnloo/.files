@@ -48,5 +48,5 @@ color15 = "#a94a34"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/roseofdune/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/roseofdune/backgrounds"
+preview = "omarchy/roseofdune/preview.png"
+wallpapers = "omarchy/roseofdune/backgrounds"

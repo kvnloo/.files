@@ -173,6 +173,61 @@ def test_import_colors_toml_format(tmp_path: Path) -> None:
     assert tm.nvim_choice(palette, set())[:2] == ("tokyonight", False)
 
 
+# ---- wallpaper storage lives outside the repo ------------------------------
+
+@pytest.fixture
+def wallpaper_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = tmp_path / "storage/themes"
+    monkeypatch.setenv("DOTFILES_LOCAL_ENV", str(tmp_path / "no.env.local"))
+    monkeypatch.setenv("THEME_WALLPAPER_ROOT", str(root))
+    return root
+
+
+def test_relative_wallpaper_and_preview_resolve_under_the_wallpaper_root(tmp_path: Path, wallpaper_root: Path) -> None:
+    backgrounds = wallpaper_root / "omarchy/tokyo-night/backgrounds"
+    backgrounds.mkdir(parents=True)
+    (backgrounds / "1.png").write_bytes(b"png")
+    (backgrounds.parent / "preview.png").write_bytes(b"png")
+    themes = tmp_path / "themes"
+    palette = tm.normalise({"background": "#101010", "foreground": "#f0f0f0"}, name="T", slug="tokyo-night")
+    palette["extras"] = {"wallpapers": "omarchy/tokyo-night/backgrounds", "preview": "omarchy/tokyo-night/preview.png"}
+    (themes / "tokyo-night").mkdir(parents=True)
+    (themes / "tokyo-night/palette.toml").write_text(tm.dump_palette(palette))
+    env = tm.Env(home=tmp_path / "home", themes=themes, live=False)
+    assert tm.wallpapers(env, palette) == [backgrounds / "1.png"]
+    assert tm.pick_rows(env) == f"tokyo-night\0icon\x1f{backgrounds.parent / 'preview.png'}"
+
+
+def test_absolute_wallpaper_dir_still_works(tmp_path: Path, wallpaper_root: Path) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "a.jpg").write_bytes(b"jpg")
+    env = tm.Env(home=tmp_path / "home", themes=tmp_path / "themes", live=False)
+    assert tm.wallpapers(env, {"slug": "x", "extras": {"wallpapers": str(elsewhere)}}) == [elsewhere / "a.jpg"]
+
+
+def test_wallpaper_root_defaults_to_the_storage_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DOTFILES_LOCAL_ENV", str(tmp_path / "no.env.local"))
+    monkeypatch.delenv("THEME_WALLPAPER_ROOT", raising=False)
+    monkeypatch.setenv("ZER0_STORAGE_ROOT", str(tmp_path / "zer0"))
+    assert tm.wallpaper_root() == tmp_path / "zer0/themes"
+    monkeypatch.delenv("ZER0_STORAGE_ROOT")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    assert tm.wallpaper_root() == tmp_path / "home/.local/share/zer0/themes"
+
+
+def test_import_under_the_wallpaper_root_records_relative_paths(tmp_path: Path, wallpaper_root: Path) -> None:
+    moved = wallpaper_root / "omarchy/tokyo-night"
+    moved.parent.mkdir(parents=True)
+    named_theme(tmp_path).rename(moved)
+    themes = tmp_path / "themes"
+    record = tm.import_theme(moved, themes)
+    palette = tm.load_palette(themes / "tokyo-night/palette.toml")
+    assert palette["extras"]["wallpapers"] == "omarchy/tokyo-night/backgrounds"
+    assert record["source"] == "omarchy/tokyo-night"
+    assert json.loads((themes / "themes.lock.json").read_text())["tokyo-night"]["source"] == "omarchy/tokyo-night"
+
+
 def test_import_legacy_format_reads_provenance_without_running_git(tmp_path: Path) -> None:
     themes = tmp_path / "themes"
     record = tm.import_theme(legacy_theme(tmp_path), themes)
@@ -354,11 +409,14 @@ def test_pywal_hook_defers_to_the_theme_manager_once_activated(tmp_path: Path) -
 
 def test_every_shipped_palette_loads_and_renders() -> None:
     slugs = sorted(path.parent.name for path in (REPO / "config/themes").glob("*/palette.toml"))
-    assert "groot-baseline" in slugs and "tokyo-night" in slugs
+    assert "desktop-baseline" in slugs and "tokyo-night" in slugs
     lock = json.loads((REPO / "config/themes/themes.lock.json").read_text())
     assert set(lock) == set(slugs)
+    # Shipped data names no machine path: storage paths are relative to THEME_WALLPAPER_ROOT.
+    assert not [slug for slug, record in lock.items() if record["source"].startswith("/")]
     for slug in slugs:
         palette = tm.load_palette(REPO / "config/themes" / slug / "palette.toml")
         assert palette["slug"] == slug
+        assert not [v for k, v in palette["extras"].items() if k in ("wallpapers", "preview") and v.startswith("/")]
         for component in tm.COMPONENTS:
             assert all(text.endswith("\n") for text in component.render(palette).values())

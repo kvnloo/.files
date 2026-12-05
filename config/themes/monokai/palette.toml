@@ -48,4 +48,4 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "monokai-pro"
-wallpapers = "/mnt/zer0models/themes/omarchy/monokai/backgrounds"
+wallpapers = "omarchy/monokai/backgrounds"

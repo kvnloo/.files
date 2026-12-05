@@ -48,5 +48,5 @@ color15 = "#4c4f69"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "catppuccin-latte"
-preview = "/mnt/zer0models/themes/omarchy/catppuccin-latte/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/catppuccin-latte/backgrounds"
+preview = "omarchy/catppuccin-latte/preview.png"
+wallpapers = "omarchy/catppuccin-latte/backgrounds"

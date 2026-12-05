@@ -48,5 +48,5 @@ color15 = "#d4d4d4"
 [extras]
 icon_theme = "Yaru-black"
 nvim_colorscheme = "koda"
-preview = "/mnt/zer0models/themes/omarchy/black_arch/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/black_arch/backgrounds"
+preview = "omarchy/black_arch/preview.png"
+wallpapers = "omarchy/black_arch/backgrounds"

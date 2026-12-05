@@ -47,5 +47,5 @@ color15 = "#f2e8d5"
 
 [extras]
 icon_theme = "Yaru-yellow"
-preview = "/mnt/zer0models/themes/omarchy/terminus/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/terminus/backgrounds"
+preview = "omarchy/terminus/preview.png"
+wallpapers = "omarchy/terminus/backgrounds"

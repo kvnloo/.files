@@ -48,5 +48,5 @@ color15 = "#c8ccd4"
 [extras]
 icon_theme = "Yaru-blue-dark"
 nvim_colorscheme = "onedark"
-preview = "/mnt/zer0models/themes/omarchy/one-dark-pro/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/one-dark-pro/backgrounds"
+preview = "omarchy/one-dark-pro/preview.png"
+wallpapers = "omarchy/one-dark-pro/backgrounds"

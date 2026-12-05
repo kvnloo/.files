@@ -47,4 +47,4 @@ color15 = "#f1f1f0"
 
 [extras]
 icon_theme = "Yaru-olive"
-wallpapers = "/mnt/zer0models/themes/omarchy/commit/backgrounds"
+wallpapers = "omarchy/commit/backgrounds"

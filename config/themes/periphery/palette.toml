@@ -47,5 +47,5 @@ color15 = "#e0efec"
 
 [extras]
 icon_theme = "Yaru-prussiangreen"
-preview = "/mnt/zer0models/themes/omarchy/periphery/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/periphery/backgrounds"
+preview = "omarchy/periphery/preview.png"
+wallpapers = "omarchy/periphery/backgrounds"

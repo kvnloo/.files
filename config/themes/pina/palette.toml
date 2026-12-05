@@ -47,4 +47,4 @@ color15 = "#eeeeee"
 
 [extras]
 icon_theme = "Yaru-yellow"
-wallpapers = "/mnt/zer0models/themes/omarchy/pina/backgrounds"
+wallpapers = "omarchy/pina/backgrounds"

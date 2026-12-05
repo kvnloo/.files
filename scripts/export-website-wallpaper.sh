@@ -77,7 +77,7 @@ cleanup() {
   hyprctl dispatch workspace "$CUR_WS" >/dev/null 2>&1 || true
   "$ROOT/scripts/wallpaper-mode.sh" restore >/dev/null 2>&1 \
     || "$ROOT/scripts/wallpaper-mode.sh" static \
-         /home/kvn/workspace/UX/background/3440x1440/galaxy-spiral-purple.jpg auto >/dev/null 2>&1 \
+         "$HOME"/workspace/UX/background/3440x1440/galaxy-spiral-purple.jpg auto >/dev/null 2>&1 \
     || true
   rm -rf "$WORK/frames"
 }

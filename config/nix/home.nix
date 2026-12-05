@@ -8,7 +8,7 @@
 
   home = {
     username = "kvn";
-    homeDirectory = "/home/kvn";
+    homeDirectory = "/home/${config.home.username}";
     stateVersion = "24.11";
   };
 

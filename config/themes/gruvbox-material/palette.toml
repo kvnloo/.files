@@ -48,5 +48,5 @@ color15 = "#ddc7a1"
 [extras]
 icon_theme = "Yaru-yellow"
 nvim_colorscheme = "gruvbox-material"
-preview = "/mnt/zer0models/themes/omarchy/gruvbox-material/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/gruvbox-material/backgrounds"
+preview = "omarchy/gruvbox-material/preview.png"
+wallpapers = "omarchy/gruvbox-material/backgrounds"

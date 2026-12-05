@@ -48,5 +48,5 @@ color15 = "#f8ebe3"
 [extras]
 icon_theme = "Yaru-sage"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/dos-moos/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/dos-moos/backgrounds"
+preview = "omarchy/dos-moos/preview.png"
+wallpapers = "omarchy/dos-moos/backgrounds"

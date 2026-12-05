@@ -47,5 +47,5 @@ color15 = "#efeff1"
 
 [extras]
 icon_theme = "Yaru-blue"
-preview = "/mnt/zer0models/themes/omarchy/frost/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/frost/backgrounds"
+preview = "omarchy/frost/preview.png"
+wallpapers = "omarchy/frost/backgrounds"

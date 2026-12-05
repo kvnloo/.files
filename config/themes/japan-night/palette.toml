@@ -46,4 +46,4 @@ color14 = "#7aa8ab"
 color15 = "#d4d1c2"
 
 [extras]
-wallpapers = "/mnt/zer0models/themes/omarchy/japan-night/backgrounds"
+wallpapers = "omarchy/japan-night/backgrounds"

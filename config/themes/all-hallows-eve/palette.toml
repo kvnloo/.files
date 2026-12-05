@@ -47,4 +47,4 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-purple"
-wallpapers = "/mnt/zer0models/themes/omarchy/all-hallows-eve/backgrounds"
+wallpapers = "omarchy/all-hallows-eve/backgrounds"

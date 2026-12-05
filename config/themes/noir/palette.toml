@@ -47,5 +47,5 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-sage-dark"
-preview = "/mnt/zer0models/themes/omarchy/noir/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/noir/backgrounds"
+preview = "omarchy/noir/preview.png"
+wallpapers = "omarchy/noir/backgrounds"

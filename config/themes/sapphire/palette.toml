@@ -47,5 +47,5 @@ color15 = "#c8cbd0"
 
 [extras]
 icon_theme = "Yaru-yellow-dark"
-preview = "/mnt/zer0models/themes/omarchy/sapphire/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/sapphire/backgrounds"
+preview = "omarchy/sapphire/preview.png"
+wallpapers = "omarchy/sapphire/backgrounds"

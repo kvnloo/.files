@@ -1,7 +1,7 @@
 # Normalised theme palette: the single source of truth for this theme.
 # Written by `theme import`; safe to hand-edit (re-import overwrites).
-name = "Groot Baseline"
-slug = "groot-baseline"
+name = "Desktop Baseline"
+slug = "desktop-baseline"
 mode = "dark"
 
 [colors]

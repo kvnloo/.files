@@ -48,5 +48,5 @@ color15 = "#dfdfdf"
 [extras]
 icon_theme = "Yaru-purple"
 nvim_colorscheme = "dracula-soft"
-preview = "/mnt/zer0models/themes/omarchy/purplewave/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/purplewave/backgrounds"
+preview = "omarchy/purplewave/preview.png"
+wallpapers = "omarchy/purplewave/backgrounds"

@@ -47,5 +47,5 @@ color15 = "#e2dddc"
 
 [extras]
 icon_theme = "Yaru-purple"
-preview = "/mnt/zer0models/themes/omarchy/last-horizon/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/last-horizon/backgrounds"
+preview = "omarchy/last-horizon/preview.png"
+wallpapers = "omarchy/last-horizon/backgrounds"

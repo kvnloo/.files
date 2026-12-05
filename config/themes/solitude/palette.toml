@@ -48,5 +48,5 @@ color15 = "#a5aeb4"
 [extras]
 icon_theme = "Yaru-sage-dark"
 nvim_colorscheme = "ashen"
-preview = "/mnt/zer0models/themes/omarchy/solitude/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/solitude/backgrounds"
+preview = "omarchy/solitude/preview.png"
+wallpapers = "omarchy/solitude/backgrounds"

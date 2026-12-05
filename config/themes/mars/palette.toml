@@ -48,4 +48,4 @@ color15 = "#d9afa7"
 [extras]
 icon_theme = "Yaru-dark"
 nvim_colorscheme = "mars"
-wallpapers = "/mnt/zer0models/themes/omarchy/mars/backgrounds"
+wallpapers = "omarchy/mars/backgrounds"

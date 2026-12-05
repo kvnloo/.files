@@ -48,5 +48,5 @@ color15 = "#dadad5"
 [extras]
 icon_theme = "Yaru-wartybrown"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/batman/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/batman/backgrounds"
+preview = "omarchy/batman/preview.png"
+wallpapers = "omarchy/batman/backgrounds"

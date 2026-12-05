@@ -47,5 +47,5 @@ color15 = "#e9eef5"
 
 [extras]
 icon_theme = "Yaru-dark"
-preview = "/mnt/zer0models/themes/omarchy/black-sand/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/black-sand/backgrounds"
+preview = "omarchy/black-sand/preview.png"
+wallpapers = "omarchy/black-sand/backgrounds"

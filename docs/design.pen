@@ -6794,7 +6794,7 @@
                       "fill": {
                         "type": "image",
                         "enabled": true,
-                        "url": "file:///home/kvn/workspace/UX/background/3440x1440/galaxy-spiral-purple.jpg",
+                        "url": "../background/3440x1440/galaxy-spiral-purple.jpg",
                         "mode": "fill"
                       },
                       "justifyContent": "center",
@@ -6907,7 +6907,7 @@
                       "fill": {
                         "type": "image",
                         "enabled": true,
-                        "url": "file:///home/kvn/workspace/UX/background/3440x1440/minimalist-mountains-blue.png",
+                        "url": "../background/3440x1440/minimalist-mountains-blue.png",
                         "mode": "fill"
                       },
                       "justifyContent": "center",
@@ -7020,7 +7020,7 @@
                       "fill": {
                         "type": "image",
                         "enabled": true,
-                        "url": "file:///home/kvn/workspace/UX/background/2800x1800/firewatch.jpg",
+                        "url": "../background/2800x1800/firewatch.jpg",
                         "mode": "fill"
                       },
                       "justifyContent": "center",
@@ -7142,7 +7142,7 @@
                       "fill": {
                         "type": "image",
                         "enabled": true,
-                        "url": "file:///home/kvn/workspace/UX/background/3440x1440/city-skyline-night.jpg",
+                        "url": "../background/3440x1440/city-skyline-night.jpg",
                         "mode": "fill"
                       },
                       "justifyContent": "center",
@@ -7244,7 +7244,7 @@
                       "fill": {
                         "type": "image",
                         "enabled": true,
-                        "url": "file:///home/kvn/workspace/UX/background/3840x2160/abstract-gradient-dark.jpg",
+                        "url": "../background/3840x2160/abstract-gradient-dark.jpg",
                         "mode": "fill"
                       },
                       "justifyContent": "center",
@@ -7346,7 +7346,7 @@
                       "fill": {
                         "type": "image",
                         "enabled": true,
-                        "url": "file:///home/kvn/workspace/UX/background/2560x1440/northern-lights.jpg",
+                        "url": "../background/2560x1440/northern-lights.jpg",
                         "mode": "fill"
                       },
                       "justifyContent": "center",

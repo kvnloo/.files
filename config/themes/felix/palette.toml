@@ -47,5 +47,5 @@ color15 = "#e7e9ea"
 
 [extras]
 icon_theme = "Yaru-sage"
-preview = "/mnt/zer0models/themes/omarchy/felix/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/felix/backgrounds"
+preview = "omarchy/felix/preview.png"
+wallpapers = "omarchy/felix/backgrounds"

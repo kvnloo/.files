@@ -48,5 +48,5 @@ color15 = "#efedf2"
 [extras]
 icon_theme = "Yaru-purple"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/moodpeak/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/moodpeak/backgrounds"
+preview = "omarchy/moodpeak/preview.png"
+wallpapers = "omarchy/moodpeak/backgrounds"

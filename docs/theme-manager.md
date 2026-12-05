@@ -31,7 +31,7 @@ the wire step, and never again.
 | `theme pick` | Choose a theme in rofi, with each theme's `preview.png` as its icon. |
 | `theme wallpaper next\|prev` | Step through the active theme's wallpapers. |
 | `theme wallpaper-mode` | Hand the palette back to the wallpaper: pywal's `~/.cache/wal/colors.json` becomes the source and is rendered through the same renderers. |
-| `theme import <path-or-slug>` | Normalise one Omarchy theme directory into `config/themes/`. A bare slug is looked up in `/mnt/zer0models/themes/omarchy` (override with `THEME_IMPORT_CACHE`). A pywal `colors.json` path is also accepted, with `--slug`. |
+| `theme import <path-or-slug>` | Normalise one Omarchy theme directory into `config/themes/`. A bare slug is looked up in `$THEME_WALLPAPER_ROOT/omarchy` (override with `THEME_IMPORT_CACHE`). A pywal `colors.json` path is also accepted, with `--slug`. |
 | `theme import --all` | Import every directory in the cache. |
 | `theme doctor` | Per component: tool installed, file generated, wired, how it reloads. Also what a palette cannot provide. Read-only. |
 | `theme wire <component...>\|--all` | Add the include line(s) for a component. Refuses until a theme has been applied. |
@@ -46,7 +46,7 @@ command). `THEME_NO_LIVE=1` has the same no-reload effect without changing the h
 `palette.toml` holds `name`, `slug`, `mode` (`dark`/`light`), 21 semantic
 colours under `[colors]`, sixteen terminal colours under `[ansi]`, and optional
 `[extras]` (`icon_theme`, `nvim_colorscheme`, `wallpapers`, `preview`) and
-`[overrides.noctalia]` (exact Noctalia roles, used by `groot-baseline`).
+`[overrides.noctalia]` (exact Noctalia roles, used by `desktop-baseline`).
 All colours are lowercase `#rrggbb`.
 
 The normaliser needs only a background and a foreground and derives the rest.
@@ -69,12 +69,16 @@ are read from `.git/config`, `.git/HEAD` and ref files as text); from
 `neovim.lua` only the colourscheme *name* is taken with a regular expression.
 
 Wallpapers and previews are **referenced**, not copied: `extras.wallpapers`
-points at the cache's `backgrounds/` directory. A `config/themes/<slug>/wallpapers/`
-directory, if you create one, takes precedence. If the cache moves, re-import.
+points at the cache's `backgrounds/` directory. A relative value is joined to
+`THEME_WALLPAPER_ROOT` (set in `.env.local`; default
+`${ZER0_STORAGE_ROOT:-~/.local/share/zer0}/themes`), so the committed palettes
+name no machine path and a moved cache needs only a new root. An absolute value
+is used as is. A `config/themes/<slug>/wallpapers/` directory, if you create
+one, takes precedence.
 
 ## Components
 
-"Today" is the state found on groot on 2026-10-11. No component is wired yet.
+"Today" is the state found on the desktop on 2026-10-11. No component is wired yet.
 
 | Component | Colours today | Generated file | Wire (one line unless noted) | Reload | Reload safe? |
 |---|---|---|---|---|---|

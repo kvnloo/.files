@@ -48,5 +48,5 @@ color15 = "#fff1f6"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/sakura-mochi/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/sakura-mochi/backgrounds"
+preview = "omarchy/sakura-mochi/preview.png"
+wallpapers = "omarchy/sakura-mochi/backgrounds"

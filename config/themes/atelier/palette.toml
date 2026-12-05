@@ -48,5 +48,5 @@ color15 = "#f4f3ec"
 [extras]
 icon_theme = "Yaru-wartybrown"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/atelier/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/atelier/backgrounds"
+preview = "omarchy/atelier/preview.png"
+wallpapers = "omarchy/atelier/backgrounds"

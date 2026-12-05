@@ -47,5 +47,5 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-gray"
-preview = "/mnt/zer0models/themes/omarchy/vantablack/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/vantablack/backgrounds"
+preview = "omarchy/vantablack/preview.png"
+wallpapers = "omarchy/vantablack/backgrounds"

@@ -48,4 +48,4 @@ color15 = "#fdf9f8"
 [extras]
 icon_theme = "Yaru-red"
 nvim_colorscheme = "aether"
-wallpapers = "/mnt/zer0models/themes/omarchy/artzen/backgrounds"
+wallpapers = "omarchy/artzen/backgrounds"

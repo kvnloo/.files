@@ -48,5 +48,5 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-purple"
 nvim_colorscheme = "dracula"
-preview = "/mnt/zer0models/themes/omarchy/flat-dracula/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/flat-dracula/backgrounds"
+preview = "omarchy/flat-dracula/preview.png"
+wallpapers = "omarchy/flat-dracula/backgrounds"

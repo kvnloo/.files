@@ -47,5 +47,5 @@ color15 = "#e6d9db"
 
 [extras]
 icon_theme = "Yaru-yellow"
-preview = "/mnt/zer0models/themes/omarchy/ristretto/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/ristretto/backgrounds"
+preview = "omarchy/ristretto/preview.png"
+wallpapers = "omarchy/ristretto/backgrounds"

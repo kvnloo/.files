@@ -48,5 +48,5 @@ color15 = "#e7e7e7"
 [extras]
 icon_theme = "Papirus-Dark"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/pandora/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/pandora/backgrounds"
+preview = "omarchy/pandora/preview.png"
+wallpapers = "omarchy/pandora/backgrounds"

@@ -46,5 +46,5 @@ color14 = "#7db3d0"
 color15 = "#f4f8f7"
 
 [extras]
-preview = "/mnt/zer0models/themes/omarchy/cincinnati/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/cincinnati/backgrounds"
+preview = "omarchy/cincinnati/preview.png"
+wallpapers = "omarchy/cincinnati/backgrounds"

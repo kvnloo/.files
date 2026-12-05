@@ -48,5 +48,5 @@ color15 = "#bcbfbc"
 [extras]
 icon_theme = "Yaru-sage"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/greek-noir/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/greek-noir/backgrounds"
+preview = "omarchy/greek-noir/preview.png"
+wallpapers = "omarchy/greek-noir/backgrounds"

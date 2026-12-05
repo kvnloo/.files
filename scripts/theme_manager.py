@@ -22,9 +22,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_THEMES = ROOT / "config/themes"
-DEFAULT_IMPORT_CACHE = Path("/mnt/zer0models/themes/omarchy")
 GENERATED_REL = ".local/state/theme/generated"
 SCHEME = "Unified"  # name of the generated Noctalia / Kvantum / btop theme
 WALLPAPER_SLUG = "wallpaper"
@@ -319,6 +321,28 @@ def slugify(name: str) -> str:
     return re.sub(r"^omarchy-|-theme$", "", slug) or "theme"
 
 
+def wallpaper_root() -> Path:
+    """Where theme wallpapers live (outside the repo): $THEME_WALLPAPER_ROOT, else
+    ${ZER0_STORAGE_ROOT:-~/.local/share/zer0}/themes. Read via the local config (.env.local)."""
+    storage = private_overlay.get("ZER0_STORAGE_ROOT") or "~/.local/share/zer0"
+    return Path(private_overlay.get("THEME_WALLPAPER_ROOT") or f"{storage}/themes").expanduser()
+
+
+def stored_path(path: Path) -> str:
+    """How palettes and the lock file record a storage path, so the committed data names no
+    machine path: relative to wallpaper_root() when under it, else ~/... under $HOME, else absolute."""
+    if path.is_relative_to(root := wallpaper_root().resolve()):
+        return str(path.relative_to(root))
+    if path.is_relative_to(home := Path.home().resolve()):
+        return f"~/{path.relative_to(home)}"
+    return str(path)
+
+
+def storage_path(value: str) -> Path:
+    """The inverse of stored_path: a relative value is joined to wallpaper_root()."""
+    return wallpaper_root() / Path(value).expanduser()
+
+
 def import_theme(source: Path, themes: Path, *, slug: str | None = None,
                  dry_run: bool = False) -> dict:
     """Normalise one theme directory (or pywal colors.json) into ``themes``."""
@@ -348,14 +372,14 @@ def import_theme(source: Path, themes: Path, *, slug: str | None = None,
         if scheme:
             extras["nvim_colorscheme"] = scheme.group(1)
         if (source / "backgrounds").is_dir():
-            extras["wallpapers"] = str(source / "backgrounds")
+            extras["wallpapers"] = stored_path(source / "backgrounds")
         if (source / "preview.png").is_file():
-            extras["preview"] = str(source / "preview.png")
+            extras["preview"] = stored_path(source / "preview.png")
         url, commit = _git_provenance(source)
     name = slug.replace("-", " ").title()
     palette = normalise(raw, name=name, slug=slug, mode=mode)
     palette["extras"] = extras
-    record = {"format": fmt, "source": str(source), "url": url, "commit": commit}
+    record = {"format": fmt, "source": stored_path(source), "url": url, "commit": commit}
     if not dry_run:
         target = themes / slug
         target.mkdir(parents=True, exist_ok=True)
@@ -1182,7 +1206,7 @@ def list_themes(env: Env) -> list[str]:
 def wallpapers(env: Env, palette: dict) -> list[Path]:
     """A theme's own wallpapers/ directory wins over the imported location."""
     for directory in (env.themes / palette["slug"] / "wallpapers",
-                      Path(palette["extras"].get("wallpapers", "/nonexistent"))):
+                      storage_path(palette["extras"].get("wallpapers", "/nonexistent"))):
         if directory.is_dir():
             found = sorted(p for p in directory.iterdir() if p.suffix.lower() in IMAGE_SUFFIXES)
             if found:
@@ -1295,8 +1319,9 @@ def pick_rows(env: Env) -> str:
     rows = []
     for slug in list_themes(env):
         palette = load_palette(env.themes / slug / "palette.toml")
-        preview = palette["extras"].get("preview", "")
-        rows.append(f"{slug}\0icon\x1f{preview}" if preview and Path(preview).is_file() else slug)
+        preview = palette["extras"].get("preview")
+        image = storage_path(preview) if preview else None
+        rows.append(f"{slug}\0icon\x1f{image}" if image and image.is_file() else slug)
     return "\n".join(rows)
 
 
@@ -1314,7 +1339,7 @@ def cmd_pick(env: Env, args: argparse.Namespace) -> int:
 
 
 def cmd_import(env: Env, args: argparse.Namespace) -> int:
-    cache = Path(os.environ.get("THEME_IMPORT_CACHE", DEFAULT_IMPORT_CACHE))
+    cache = Path(os.environ.get("THEME_IMPORT_CACHE") or wallpaper_root() / "omarchy")
     if args.all:
         sources = sorted(path for path in cache.iterdir() if path.is_dir()) if cache.is_dir() else []
         if not sources:
