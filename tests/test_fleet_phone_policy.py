@@ -26,16 +26,16 @@ class PhonePolicyTests(unittest.TestCase):
         expected = {
             'boat': {'mem_floor_mb': 0, 'default_mem': '512M', 'mem_max': '7G',
                      'cpu_quota': '600%', 'tasks_max': 4096},
-            'mbp': {'mem_floor_mb': 2048, 'default_mem': '2G', 'mem_max': '7G',
+            'laptop': {'mem_floor_mb': 2048, 'default_mem': '2G', 'mem_max': '7G',
                     'cpu_quota': '400%', 'tasks_max': 4096},
-            'groot': {'mem_floor_mb': 2048, 'default_mem': '2G', 'mem_max': '4G',
+            'desktop': {'mem_floor_mb': 2048, 'default_mem': '2G', 'mem_max': '4G',
                       'cpu_quota': '600%', 'tasks_max': 4096},
         }
         for name, lane in expected.items():
             self.assertEqual(nodes[name]['lane'], lane)
             self.assertEqual(nodes[name]['health']['min_mem_available_mb'], 1024)
             self.assertEqual(nodes[name]['health']['min_battery_pct_on_battery'], 40)
-        self.assertEqual(nodes['mbp']['health']['max_temp_c'], 110)
+        self.assertEqual(nodes['laptop']['health']['max_temp_c'], 110)
         for name in ('omarchy-phone', 'galaxy-s22plus'):
             self.assertEqual(nodes[name]['lane'], {})
             self.assertEqual(nodes[name]['health']['min_battery_pct_on_battery'], 2)
@@ -97,7 +97,7 @@ class PhonePolicyTests(unittest.TestCase):
                 self.assertEqual(transports, 0)
 
     def test_non_phone_battery_gate_is_unchanged(self):
-        node = fleet.registry()[1]["mbp"]
+        node = fleet.registry()[1]["laptop"]
         reasons, _ = fleet.judge(node, self.probe(
             mem_available_mb=999999, max_temp_c=30,
             power={"on_ac": False, "batteries": [{"pct": 39, "status": "Discharging"}]}), {}, {}, {})
@@ -118,14 +118,14 @@ class PhonePolicyTests(unittest.TestCase):
                 self.assertFalse(record["paused"])
                 self.assertEqual(record["reasons"], [])
 
-    def test_public_mbp_cli_dispatches_only_through_queue(self):
+    def test_public_laptop_cli_dispatches_only_through_queue(self):
         code = (
             "import json,runpy,subprocess,sys; from types import SimpleNamespace; "
             "path=sys.argv.pop(1); sys.path.insert(0,str(__import__('pathlib').Path(path).parent)); "
             "subprocess.run=lambda argv,**kw: (print(json.dumps(argv)),SimpleNamespace(returncode=23))[1]; "
             "runpy.run_path(path,run_name='__main__')"
         )
-        for node in ("mbp", "mbp-host"):
+        for node in ("laptop", "laptop-host"):
             with self.subTest(node=node):
                 result = subprocess.run([sys.executable, "-c", code, str(PATH), "run",
                                          "--node", node, "--no-src", "--", "echo", "QUEUE_PAYLOAD"],
@@ -134,10 +134,10 @@ class PhonePolicyTests(unittest.TestCase):
                 calls = [json.loads(line) for line in result.stdout.splitlines()]
                 self.assertEqual(len(calls), 1)
                 self.assertEqual(Path(calls[0][1]).name, "fleet-kueue")
-                self.assertEqual("--host" in calls[0], node == "mbp-host")
+                self.assertEqual("--host" in calls[0], node == "laptop-host")
                 self.assertEqual(calls[0][-3:], ["--", "echo", "QUEUE_PAYLOAD"])
 
-    def test_actual_build_wrapper_pinned_mbp_dispatches_queue(self):
+    def test_actual_build_wrapper_pinned_laptop_dispatches_queue(self):
         wrapper = PATH.parent / "fleet-build"
         with tempfile.TemporaryDirectory(prefix="fleet-build-dispatch-") as tmp:
             tools = Path(tmp)
@@ -146,7 +146,7 @@ class PhonePolicyTests(unittest.TestCase):
             shim.write_text(f"#!{sys.executable}\nimport json,os,sys\n"
                             "with open(os.environ['QUEUE_RECEIPT'],'w') as f: json.dump(sys.argv[1:],f)\n")
             shim.chmod(0o700)
-            for node in ("mbp", "mbp-host"):
+            for node in ("laptop", "laptop-host"):
                 with self.subTest(node=node):
                     result = subprocess.run(["bash", str(wrapper), "--node", node, "--src", tmp,
                                              "--wait", "0", "--", "echo", "QUEUE_PAYLOAD"],
@@ -156,7 +156,7 @@ class PhonePolicyTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stderr)
                     argv = json.loads(receipt.read_text())
                     self.assertEqual(Path(argv[0]).name, "fleet-kueue")
-                    self.assertEqual("--host" in argv, node == "mbp-host")
+                    self.assertEqual("--host" in argv, node == "laptop-host")
                     self.assertEqual(argv[-2:], ["echo", "QUEUE_PAYLOAD"])
 
     def test_retired_phone_mode_command_is_not_a_public_interface(self):

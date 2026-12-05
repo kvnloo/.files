@@ -110,8 +110,9 @@ class PreemptionLifecycleTests(unittest.TestCase):
                 raise KeyboardInterrupt
 
         monotonic = mock.Mock(side_effect=clock)
-        fleet = {'registry': lambda: (None, {'mbp': {'ssh_user': 'agentjob'}}),
-                 'ssh_cmd': lambda node: ['ssh', 'mbp']}
+        fleet = {'registry': lambda: (None, {'laptop': {'name': 'laptop', 'ssh_user': 'agentjob'}}),
+                 'resolve': lambda nodes, name: name,
+                 'ssh_cmd': lambda node: ['ssh', 'laptop']}
         stderr = io.StringIO()
         self.last_stderr = stderr
         with tempfile.TemporaryDirectory() as state:
@@ -449,7 +450,7 @@ class BendToolsWrapperTests(unittest.TestCase):
             captured = root / 'captured.tar.gz'
             environment = dict(os.environ, HOME=directory, BEND_CAPTURE=str(captured),
                                PATH=str(tools) + os.pathsep + os.environ['PATH'])
-            result = subprocess.run(['bash', str(script), '--node', 'mbp', '--src', directory,
+            result = subprocess.run(['bash', str(script), '--node', 'laptop', '--src', directory,
                                      '--bend-tools', '--', 'python3', '-m', 'pytest'],
                                     env=environment, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)

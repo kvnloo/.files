@@ -20,22 +20,22 @@ def queue(cpu='4', memory='8Gi'):
 
 
 class PlacementTests(unittest.TestCase):
-    def test_saturated_mbp_overflows_only_direct_python_test_runners(self):
+    def test_saturated_laptop_overflows_only_direct_python_test_runners(self):
         for command in (['python3', '-m', 'pytest'], ['python3', '-m', 'unittest', 'discover'], ['pytest', '-q']):
             with self.subTest(command=command):
                 result = choose(command, '3G', '2', queue())
                 self.assertEqual(result['selected_lane'], 'phones')
-                self.assertEqual(result['mbp_free']['cpu'], '0')
+                self.assertEqual(result['laptop_free']['cpu'], '0')
                 self.assertEqual(result['phone_resource_policy'], 'overflow: mem unspecified, default not applied on phone (O10)')
         for command in (['bash', '-lc', 'pytest'], ['bun', 'test'], ['cargo', 'test'], ['python3', 'server.py']):
             self.assertFalse(python_test(command))
-            self.assertEqual(choose(command, '128M', '1', queue())['selected_lane'], 'mbp')
+            self.assertEqual(choose(command, '128M', '1', queue())['selected_lane'], 'laptop')
 
-    def test_free_mbp_capacity_stays_on_mbp_and_defaults_remain_honest(self):
+    def test_free_laptop_capacity_stays_on_laptop_and_defaults_remain_honest(self):
         result = choose(['pytest'], '3G', '2', queue('1', '1Gi'))
-        self.assertEqual(result['selected_lane'], 'mbp')
+        self.assertEqual(result['selected_lane'], 'laptop')
         self.assertEqual(result['requested_memory'], '3G')
-        self.assertEqual(result['mbp_free']['cpu'], '3')
+        self.assertEqual(result['laptop_free']['cpu'], '3')
         self.assertEqual(choose(['pytest'], '3G', '2', queue('0', '8Gi'))['selected_lane'], 'phones')
 
     def test_held_queue_or_cordoned_node_overflows_even_with_free_quota(self):
@@ -43,13 +43,13 @@ class PlacementTests(unittest.TestCase):
         held['spec']['stopPolicy'] = 'Hold'
         result = choose(['pytest'], '128M', '1', held)
         self.assertEqual(result['selected_lane'], 'phones')
-        self.assertEqual(result['reason'], 'mbp-queue-held')
+        self.assertEqual(result['reason'], 'laptop-queue-held')
         node = {'spec': {'unschedulable': True}, 'status': {'conditions': [
             {'type': kind, 'status': 'True' if kind == 'Ready' else 'False'}
             for kind in ('Ready', 'DiskPressure', 'MemoryPressure', 'PIDPressure')]}}
         result = choose(['pytest'], '128M', '1', queue('0', '0'), node=node)
         self.assertEqual(result['selected_lane'], 'phones')
-        self.assertEqual(result['reason'], 'mbp-node-unavailable')
+        self.assertEqual(result['reason'], 'laptop-node-unavailable')
 
     def test_explicit_memory_above_one_gib_never_overflows(self):
         self.assertEqual(choose(['pytest'], '2G', '1', queue(), True)['reason'],
@@ -75,7 +75,8 @@ class WrapperPlacementTests(unittest.TestCase):
             (root / 'kubectl').chmod(0o700)
             result = subprocess.run(['bash', str(root / 'fleet-build'), '--class', 'test', '--src', str(root),
                                      '--wait', '0', *options, '--', *command], cwd=root,
-                                    env={**os.environ, 'PATH':str(root)+os.pathsep+os.environ['PATH']},
+                                    env={**os.environ, 'PATH':str(root)+os.pathsep+os.environ['PATH'],
+                                         'FLEET_LAPTOP_HOST': 'laptop'},
                                     capture_output=True, text=True, timeout=20)
             self.assertEqual(result.returncode, 0, result.stderr)
             return json.loads(result.stdout)
@@ -92,14 +93,14 @@ class WrapperPlacementTests(unittest.TestCase):
             self.assertEqual(result['placement']['selected_lane'], 'phones')
 
     def test_explicit_source_includes_survive_both_dispatch_paths(self):
-        for node in ([], ['--node', 'mbp']):
+        for node in ([], ['--node', 'laptop']):
             result = self.dispatch([*node, '--src-include', 'scripts/', '--src-include', 'tests/test_x.py'])
             values = [result['argv'][index + 1] for index, value in enumerate(result['argv'])
                       if value == '--src-include']
             self.assertEqual(values, ['scripts/', 'tests/test_x.py'])
 
-    def test_explicit_mbp_and_large_memory_requests_are_honored(self):
-        for options in (['--node', 'mbp'], ['--mem', '2G']):
+    def test_explicit_laptop_and_large_memory_requests_are_honored(self):
+        for options in (['--node', 'laptop'], ['--mem', '2G']):
             result = self.dispatch(options)
             self.assertEqual(result['transport'], 'fleet-kueue')
         self.assertEqual(self.dispatch([], ('cargo', 'test'))['transport'], 'fleet-kueue')

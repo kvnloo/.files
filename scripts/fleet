@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fleet: run work on the owner's tailnet workers and keep them healthy (run on groot).
+"""fleet: run work on the owner's tailnet workers and keep them healthy (run on the desktop).
 
   fleet nodes                                   registry + live probe, one line per node
   fleet run [opts] -- CMD...                    run CMD on the least-loaded eligible node
@@ -18,10 +18,14 @@
   fleet update NODE [--apply]                   show pending updates; --apply cordons, upgrades, uncordons
   fleet install-timer                           user systemd timer: `fleet health` every 2 minutes
 
-Trusted jobs (`fleet run`) reuse the owner's host toolchain. MBP jobs are
-Kueue-admitted Jobs; `--node mbp-host` reserves the same quota for a native
-systemd scope. Other Linux workers use capped agentjob scopes. Phones use native
+Trusted jobs (`fleet run`) reuse the owner's host toolchain. Laptop jobs are
+Kueue-admitted Jobs; `--node laptop-host` reserves the same quota for a native
+systemd scope. Other Linux workers use capped $FLEET_JOB_USER scopes. Phones use native
 adb by default, or the existing PRoot executor with explicit --guest.
+
+Node names: config/fleet/nodes.yaml keys nodes by role (desktop, laptop); a k8s node's
+`hostname` in config/hosts.local.yaml is its real host and Kubernetes node name, and
+fleet uses that name at runtime (state files, kubectl, output). Either name selects it.
 """
 import argparse
 import concurrent.futures as cf
@@ -70,23 +74,31 @@ def merge(a, b):
 
 
 def registry():
-    """nodes.yaml merged with the untracked config/hosts.local.yaml (tailnet addresses)."""
+    """nodes.yaml merged with the untracked config/hosts.local.yaml (addresses, host names).
+
+    Nodes are keyed by their runtime name: a k8s node's `hostname`, else its registry id."""
     try:
         reg = private_overlay.merge_registry(yaml.safe_load(REGISTRY.read_text()))
+        job_user = private_overlay.require("FLEET_JOB_USER")
     except private_overlay.PrivateOverlayError as exc:
         die(str(exc))
-    missing = private_overlay.missing_node_keys(
-        reg["nodes"], {name: ["tailnet_ip"] for name, n in reg["nodes"].items() if n.get("kind") != "boat"})
+    needs = {}
+    for name, n in reg["nodes"].items():
+        if n.get("kind") != "boat":
+            needs[name] = ["tailnet_ip"] + (["hostname"] if n.get("kind", "linux") == "linux" else [])
+    missing = private_overlay.missing_node_keys(reg["nodes"], needs)
     if missing:
         die(str(private_overlay.hosts_error(missing)))
     nodes = {}
-    for name, n in reg["nodes"].items():
+    for node_id, n in reg["nodes"].items():
         defaults = {} if n.get("kind") == "phone" else {
             "health": reg["defaults"]["health"], "lane": reg["defaults"]["lane"]}
         n = merge(defaults, n)
-        n["name"] = name
+        name = n.get("hostname") or node_id
+        n["id"], n["name"] = node_id, name
+        n["aliases"] = [node_id, *n.get("aliases", [])] if name != node_id else n.get("aliases", [])
         n.setdefault("kind", "linux")
-        n.setdefault("ssh_user", "agentjob")
+        n.setdefault("ssh_user", job_user)
         n.setdefault("ssh_port", 22)
         n.setdefault("classes", [])
         n.setdefault("taints", [])
@@ -99,10 +111,17 @@ def registry():
 
 
 def resolve(nodes, name):
-    """A node's registry name; also accepts its `aliases` (s22 -> galaxy-s22plus)."""
+    """A node's runtime name; also accepts its registry id and `aliases` (s22 -> galaxy-s22plus)."""
     if not name or name in nodes:
         return name
     return next((k for k, n in nodes.items() if name in n.get("aliases", [])), name)
+
+
+def laptop_names(name):
+    """Names that route to the laptop's Kueue lane: the node, its -host form (a native scope
+    holding the same quota) and the k3s- form, by role id and by runtime name."""
+    return [f"{p}{n}{s}" for p, s in (("", ""), ("", "-host"), ("k3s-", ""))
+            for n in dict.fromkeys(["laptop", name])]
 
 
 def mb(s):
@@ -320,7 +339,7 @@ def cmd_health(args):
         name = n["name"]
         bad, warn = judge(n, probes[name], k8s, online, overrides)
         s = state.setdefault(name, {"bad": 0, "good": 0, "paused": False})
-        if name == "mbp":
+        if n["id"] == "laptop":
             try:
                 reconcile_queue_health(kc, unhealthy=bool(bad))
             except Exception as exc:
@@ -351,7 +370,7 @@ def cmd_health(args):
         elif not bad and s["good"] >= strikes and s.get("paused"):
             if mode == "cordon" and kn and kn["unschedulable"] and kn["cordoned_by"] == "fleet-health":
                 try:
-                    ready = name != "mbp" or recovery_ready(kc)
+                    ready = n["id"] != "laptop" or recovery_ready(kc)
                 except Exception as exc:
                     ready = False
                     bad.append(f"Kubernetes recovery gate: {exc}")
@@ -366,7 +385,7 @@ def cmd_health(args):
                 action = "resumed"
             if not bad:
                 s["paused"] = False
-        if name == "mbp":
+        if n["id"] == "laptop":
             try:
                 # Re-read the API after cordon/owned uncordon; stale taints keep Hold.
                 queue_policy = reconcile_queue_health(kc, unhealthy=bool(bad))
@@ -375,7 +394,7 @@ def cmd_health(args):
                 queue_policy = {"error": str(exc)}
         rec = {"node": name, "ts": int(time.time()), "healthy": not bad, "reasons": bad, "warnings": warn,
                "strikes": s["bad"], "action": action, "paused": s["paused"], "probe": probes[name]}
-        if name == "mbp":
+        if n["id"] == "laptop":
             rec["kueue_stop_policy"] = queue_policy
         (hdir / f"{name}.json").write_text(json.dumps(rec, indent=1) + "\n")
         with open(hdir / "history.jsonl", "a") as f:
@@ -457,14 +476,17 @@ def cmd_run(args):
                 getattr(args, "src_include", []) or [])
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             die(f"cannot measure source staging bytes: {exc}")
-    def queued_mbp():
-        worker = nodes["mbp"]
+    laptop = resolve(nodes, "laptop")
+    queued_names = laptop_names(laptop)
+
+    def queued_laptop():
+        worker = nodes[laptop]
         if (args.arch and args.arch != worker["arch"]) or (args.cls and args.cls not in worker["classes"] + worker["capabilities"]):
-            die("mbp: incompatible architecture or job capability", 75)
+            die(f"{laptop}: incompatible architecture or job capability", 75)
         argv = [sys.executable, str(REPO / "scripts/fleet-kueue"),
                 "--src", args.src or os.getcwd(), "--mem", args.mem or worker["lane"]["default_mem"],
                 "--cpus", args.cpus or "2", "--timeout", str(args.timeout), "--wait", "0"]
-        if args.node == "mbp-host":
+        if args.node.endswith("-host"):
             argv += ["--host"]
         for option in ("no_src", "keep"):
             if getattr(args, option):
@@ -473,8 +495,8 @@ def cmd_run(args):
             for value in getattr(args, option, []) or []:
                 argv += ["--" + option.replace("_", "-"), value]
         return subprocess.run(argv + ["--", *args.cmd]).returncode
-    if args.node in ("mbp", "mbp-host", "k3s-mbp"):
-        return queued_mbp()
+    if args.node in queued_names:
+        return queued_laptop()
     if args.node == "boat":
         if (args.arch and args.arch != "amd64") or (args.cls and args.cls not in nodes["boat"]["classes"] + nodes["boat"]["capabilities"]):
             die("boat: incompatible architecture or job capability", 75)
@@ -549,8 +571,8 @@ def cmd_run(args):
     if not best:
         die("no node has room now: " + "; ".join(notes), 75)
     _, n, p = best
-    if n["name"] == "mbp":
-        return queued_mbp()
+    if n["name"] == laptop:
+        return queued_laptop()
     if n["kind"] == "phone" and not args.guest:
         argv = [sys.executable, str(REPO / "scripts/fleet-adb"), "run", n["name"],
                 "--timeout", str(args.timeout)]
@@ -704,11 +726,12 @@ def cmd_run(args):
 
 def cmd_kill(args):
     _, nodes = registry()
-    if args.node in ("mbp", "mbp-host", "k3s-mbp"):
+    laptop = resolve(nodes, "laptop")
+    if args.node in laptop_names(laptop):
         units = [shlex.quote(f"fleet-{args.job}.{kind}") for kind in ("scope", "service")]
         stop = "; ".join(f"if systemctl --user is-active --quiet {unit}; then systemctl --user stop {unit}; fi"
                          for unit in units)
-        result = subprocess.run(ssh_cmd(nodes["mbp"]) + ["bash -c " + shlex.quote(stop)])
+        result = subprocess.run(ssh_cmd(nodes[laptop]) + ["bash -c " + shlex.quote(stop)])
         if result.returncode:
             return result.returncode  # Never release host quota before host work stops.
         return subprocess.run(["kubectl", "--kubeconfig", str(Path.home() / ".kube/k3s.yaml"),
@@ -876,7 +899,7 @@ def cmd_update(args):
     _, nodes = registry()
     n = nodes[args.node]
     if n["kind"] != "linux" or n["role"] != "worker":
-        die("fleet update handles Linux workers; update groot and phones by hand")
+        die("fleet update handles Linux workers; update the desktop and phones by hand")
     p = probe(n)
     print(json.dumps(p.get("updates"), indent=1))
     if not args.apply:
@@ -966,7 +989,7 @@ def main():
     sub.add_parser("install-timer")
     argv = sys.argv[1:]
     nodes = registry()[1]
-    # `fleet run mbp [opts] -- CMD` is shorthand for `fleet run --node mbp [opts] -- CMD`.
+    # `fleet run laptop [opts] -- CMD` is shorthand for `fleet run --node laptop [opts] -- CMD`.
     if len(argv) > 1 and argv[0] == "run" and resolve(nodes, argv[1]) in nodes:
         argv = ["run", "--node", argv[1], *argv[2:]]
     args = ap.parse_args(argv)

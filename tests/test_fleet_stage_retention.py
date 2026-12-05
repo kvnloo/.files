@@ -20,7 +20,7 @@ class RetentionTests(unittest.TestCase):
         self.path = Path(self.tmp.name) / 'fleet-mbp-0123456789abcdef'
         self.path.mkdir()
         self.leases = m.load_leases()
-        self.lease = dict(schema=self.leases.SCHEMA, owner=self.path.name, node='mbp',
+        self.lease = dict(schema=self.leases.SCHEMA, owner=self.path.name, node='laptop',
                           path=str(self.path), kind='spool', created_at=1, ttl=1,
                           keep_receipts=[])
         (self.path / self.leases.SIDECAR).write_text(json.dumps(self.lease))
@@ -30,7 +30,7 @@ class RetentionTests(unittest.TestCase):
         self.snapshot = dict(jobs=[], pods=[], workloads=[])
 
     def reason(self):
-        return m.eligible(self.path, self.receipt, self.snapshot, self.leases, 100, os.getuid())
+        return m.eligible(self.path, self.receipt, self.snapshot, self.leases, 100, os.getuid(), 'laptop')
 
     def test_completed_expired_owned(self):
         self.assertIsNone(self.reason())
@@ -58,8 +58,9 @@ class RetentionTests(unittest.TestCase):
         self.assertFalse(m.service_process(manager, os.getuid()))
 
     def test_arbitrary_opaque_process_keeps_stage(self):
-        payload = {'receipts': {self.path.name: self.receipt}, 'snapshot': self.snapshot}
-        with patch.object(m.Path, 'home', return_value=Path('/home/agentjob')), \
+        payload = {'receipts': {self.path.name: self.receipt}, 'snapshot': self.snapshot,
+                   'user': 'user', 'node': 'laptop'}
+        with patch.object(m.Path, 'home', return_value=Path('/home/user')), \
              patch.object(m.os, 'getuid', return_value=123), \
              patch.object(m, 'maintenance_ancestors', return_value={999}), \
              patch.object(m.Path, 'iterdir', return_value=iter([Path('/proc/123')])), \
@@ -136,8 +137,9 @@ class RetentionTests(unittest.TestCase):
             m.identity(self.path / '..', os.getuid())
 
     def test_dryrun_apply_and_changed_plan(self):
-        payload = {'receipts': {self.path.name: self.receipt}, 'snapshot': self.snapshot}
-        with patch.object(m.Path, 'home', return_value=Path('/home/agentjob')), \
+        payload = {'receipts': {self.path.name: self.receipt}, 'snapshot': self.snapshot,
+                   'user': 'user', 'node': 'laptop'}
+        with patch.object(m.Path, 'home', return_value=Path('/home/user')), \
              patch.object(m.os, 'getuid', return_value=123), \
              patch.object(m, 'identity', return_value='stable'), \
              patch.object(m, 'eligible', return_value=None), \
