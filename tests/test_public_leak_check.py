@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CHECK = ROOT / 'scripts/public-leak-check'
 SKIP = 'personal-path,mount-path,personal-email'  # same list as .githooks/pre-commit and CI
 # Leak-shaped values are assembled at run time so this file itself stays clean.
-LEAKS = {'tailnet-ipv4': '100.' + '99.1.2', 'tailnet-name': 'groot.' + 'tailnet-x' + '.ts.net',
+LEAKS = {'tailnet-ipv4': '100.' + '99.1.2', 'tailnet-name': 'desktop.' + 'tailnet-x' + '.ts.net',
          'tailnet-id': 'tail' + 'abc123'}
 
 
