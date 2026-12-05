@@ -1,9 +1,11 @@
 schema = 1
 # Large fetched job trees belong on the bulk disk, never the root partition.
-[hosts.groot]
-runs = "/mnt/zer0models/host-offload/home_kvn_.local_state_fleet_runs"
-source_retention_days = 7
-
-[hosts."0"]
-runs = "/mnt/zer0models/host-offload/home_kvn_.local_state_fleet_runs"
+# Hosts are roles: a machine matches by its host name in FLEET_<ROLE>_HOST
+# (.env.local) or by match_hostnames. runs is relative to ZER0_STORAGE_ROOT;
+# {home} is the user's home with "/" as "_" (the offload mirrors ~/.local/state/fleet/runs).
+# require_mount fails closed when ZER0_STORAGE_ROOT is not a mounted disk.
+[hosts.desktop]
+match_hostnames = ["0"]
+runs = "host-offload/{home}_.local_state_fleet_runs"
+require_mount = true
 source_retention_days = 7
