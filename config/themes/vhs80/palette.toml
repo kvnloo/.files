@@ -48,5 +48,5 @@ color15 = "#eaeaea"
 [extras]
 icon_theme = "Yaru-yellow"
 nvim_colorscheme = "vhs80"
-preview = "/mnt/zer0models/themes/omarchy/vhs80/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/vhs80/backgrounds"
+preview = "omarchy/vhs80/preview.png"
+wallpapers = "omarchy/vhs80/backgrounds"

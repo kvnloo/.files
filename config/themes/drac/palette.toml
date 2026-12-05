@@ -48,4 +48,4 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "carbonfox"
-wallpapers = "/mnt/zer0models/themes/omarchy/drac/backgrounds"
+wallpapers = "omarchy/drac/backgrounds"

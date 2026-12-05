@@ -48,5 +48,5 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/ghost-pastel/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/ghost-pastel/backgrounds"
+preview = "omarchy/ghost-pastel/preview.png"
+wallpapers = "omarchy/ghost-pastel/backgrounds"

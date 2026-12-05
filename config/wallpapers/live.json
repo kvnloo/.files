@@ -1,7 +1,7 @@
 {
-  "about": "Kevin's live wallpapers. Desktop scenes come from the Steam workshop folder; phone packages (.mpkg) are kept outside Git at mobile_store. scripts/wallpaper-phone.sh puts them on a phone.",
+  "about": "Kevin's live wallpapers. Desktop scenes come from the Steam workshop folder; phone packages (.mpkg) are kept outside Git at mobile_store, a path under ZER0_STORAGE_ROOT (.env.local; an absolute path is used as is). scripts/wallpaper-phone.sh puts them on a phone.",
   "workshop_dir": "/workspace/SteamLibrary/steamapps/workshop/content/431960",
-  "mobile_store": "/mnt/zer0models/workspace/zer0/data/wallpapers/mpkg",
+  "mobile_store": "workspace/zer0/data/wallpapers/mpkg",
   "wallpapers": [
     {
       "workshop_id": "2133182232",
@@ -11,10 +11,10 @@
         "file": "2133182232.mpkg",
         "sha256": "421f04378beab28a1086be08a781f89c36307d51869b230615623beeac1f1dca",
         "bytes": 31937964,
-        "source": "converted on groot from the Steam copy (scripts/wallpaper-pkg2mpkg.py)"
+        "source": "converted on the desktop from the Steam copy (scripts/wallpaper-pkg2mpkg.py)"
       },
       "screens": {
-        "groot": "DP-1",
+        "desktop": "DP-1",
         "s25": "active (home + lock)",
         "s22": "installed"
       },
@@ -47,7 +47,7 @@
         "source": "exported by the S22 Wallpaper Engine app"
       },
       "screens": {
-        "groot": "DP-2",
+        "desktop": "DP-2",
         "s25": "installed",
         "s22": "installed"
       },

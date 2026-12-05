@@ -1,20 +1,20 @@
 {
   "hyprland_version_target": "0.56.1",
-  "live_config": "/home/kvn/.config/hypr/hyprland.conf",
+  "live_config": "~/.config/hypr/hyprland.conf",
   "live_target": "/workspace/.files/config/hyprland/hyprland.legacy.conf",
   "entry": "config/hyprland/hyprland.legacy.conf",
   "sourced_files": [
     {
       "from": "config/hyprland/hyprland.legacy.conf",
       "line": 136,
-      "path": "/home/kvn/.cache/wal/colors-hyprland.conf",
+      "path": "~/.cache/wal/colors-hyprland.conf",
       "exists": true,
       "lua_api": "generated Lua artifact"
     },
     {
       "from": "config/hyprland/hyprland.legacy.conf",
       "line": 375,
-      "path": "/home/kvn/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "path": "~/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "exists": true,
       "lua_api": "explicit bridge"
     }
@@ -23,7 +23,7 @@
     {
       "file": "config/hyprland/hyprland.legacy.conf",
       "line": 9,
-      "text": "plugin = /home/kvn/.local/share/hyprland/plugins/hyprglass/hyprglass.so",
+      "text": "plugin = ~/.local/share/hyprland/plugins/hyprglass/hyprglass.so",
       "keyword": "plugin",
       "lua_api": "require",
       "owner_module": "lua/appearance.lua",
@@ -1688,14 +1688,14 @@
     {
       "file": "config/hyprland/hyprland.legacy.conf",
       "line": 375,
-      "text": "source = /home/kvn/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "text": "source = ~/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "keyword": "source",
       "lua_api": "explicit bridge",
       "owner_module": "explicit bridge",
       "origin": "hyprlang"
     },
     {
-      "file": "/mnt/zer0models/workspace/zer0/oss/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "file": "config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "line": 8,
       "text": "windowrule = match:class ^(Hermes)$, opacity 1.0 1.0",
       "keyword": "windowrule",
@@ -4190,43 +4190,43 @@
       "inline": false
     },
     {
-      "file": "/mnt/zer0models/workspace/zer0/oss/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "file": "config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "line": 1,
       "text": "Hermes Liquid Glass \u2014 Hyprland fragment",
       "inline": false
     },
     {
-      "file": "/mnt/zer0models/workspace/zer0/oss/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "file": "config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "line": 2,
       "text": "Source from hyprland.conf:",
       "inline": false
     },
     {
-      "file": "/mnt/zer0models/workspace/zer0/oss/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "file": "config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "line": 3,
       "text": "source = ~/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "inline": false
     },
     {
-      "file": "/mnt/zer0models/workspace/zer0/oss/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "file": "config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "line": 4,
       "text": "",
       "inline": false
     },
     {
-      "file": "/mnt/zer0models/workspace/zer0/oss/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "file": "config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "line": 5,
       "text": "Hermes must stay compositor-opaque. Applying window opacity samples every",
       "inline": false
     },
     {
-      "file": "/mnt/zer0models/workspace/zer0/oss/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "file": "config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "line": 6,
       "text": "window below Hermes, which can disclose application content through glass.",
       "inline": false
     },
     {
-      "file": "/mnt/zer0models/workspace/zer0/oss/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "file": "config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "line": 7,
       "text": "The plugin renders verified wallpaper pixels inside the opaque window.",
       "inline": false
@@ -4960,7 +4960,7 @@
   ],
   "generated_not_sourced": [
     {
-      "path": "/home/kvn/.config/hypr/monitors.conf",
+      "path": "~/.config/hypr/monitors.conf",
       "lua_api": "generated Lua artifact",
       "note": "Noctalia/persist-monitor-layout generated; not sourced by live hyprland.conf; do not hand-edit",
       "active_source": false

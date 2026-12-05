@@ -48,4 +48,4 @@ color15 = "#fff1f1"
 [extras]
 icon_theme = "Yaru-red"
 nvim_colorscheme = "matteblack"
-wallpapers = "/mnt/zer0models/themes/omarchy/amberbyte/backgrounds"
+wallpapers = "omarchy/amberbyte/backgrounds"

@@ -46,5 +46,5 @@ color14 = "#00a4b8"
 color15 = "#f6faf6"
 
 [extras]
-preview = "/mnt/zer0models/themes/omarchy/starry-night/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/starry-night/backgrounds"
+preview = "omarchy/starry-night/preview.png"
+wallpapers = "omarchy/starry-night/backgrounds"

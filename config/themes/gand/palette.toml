@@ -47,4 +47,4 @@ color15 = "#fff6e2"
 
 [extras]
 icon_theme = "Yaru-wartybrown"
-wallpapers = "/mnt/zer0models/themes/omarchy/gand/backgrounds"
+wallpapers = "omarchy/gand/backgrounds"

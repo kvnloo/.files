@@ -48,5 +48,5 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "tokyonight-storm"
-preview = "/mnt/zer0models/themes/omarchy/futurism/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/futurism/backgrounds"
+preview = "omarchy/futurism/preview.png"
+wallpapers = "omarchy/futurism/backgrounds"

@@ -47,5 +47,5 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-red"
-preview = "/mnt/zer0models/themes/omarchy/fireside/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/fireside/backgrounds"
+preview = "omarchy/fireside/preview.png"
+wallpapers = "omarchy/fireside/backgrounds"

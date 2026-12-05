@@ -48,4 +48,4 @@ color15 = "#f2eadc"
 [extras]
 icon_theme = "Yaru-olive"
 nvim_colorscheme = "bamboo"
-wallpapers = "/mnt/zer0models/themes/omarchy/green-garden/backgrounds"
+wallpapers = "omarchy/green-garden/backgrounds"

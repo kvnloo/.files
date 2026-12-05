@@ -47,5 +47,5 @@ color15 = "#eef6fa"
 
 [extras]
 icon_theme = "Yaru-blue"
-preview = "/mnt/zer0models/themes/omarchy/futurist/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/futurist/backgrounds"
+preview = "omarchy/futurist/preview.png"
+wallpapers = "omarchy/futurist/backgrounds"

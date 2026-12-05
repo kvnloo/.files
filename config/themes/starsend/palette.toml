@@ -47,5 +47,5 @@ color15 = "#f4faf8"
 
 [extras]
 icon_theme = "Yaru-dark"
-preview = "/mnt/zer0models/themes/omarchy/starsend/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/starsend/backgrounds"
+preview = "omarchy/starsend/preview.png"
+wallpapers = "omarchy/starsend/backgrounds"

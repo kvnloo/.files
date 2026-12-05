@@ -48,5 +48,5 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-purple"
 nvim_colorscheme = "robzee84"
-preview = "/mnt/zer0models/themes/omarchy/robzee84/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/robzee84/backgrounds"
+preview = "omarchy/robzee84/preview.png"
+wallpapers = "omarchy/robzee84/backgrounds"

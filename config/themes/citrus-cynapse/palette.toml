@@ -48,4 +48,4 @@ color15 = "#929292"
 [extras]
 icon_theme = "Yaru-olive"
 nvim_colorscheme = "pixel"
-wallpapers = "/mnt/zer0models/themes/omarchy/citrus-cynapse/backgrounds"
+wallpapers = "omarchy/citrus-cynapse/backgrounds"

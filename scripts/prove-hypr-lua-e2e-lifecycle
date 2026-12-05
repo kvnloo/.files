@@ -16,7 +16,7 @@ EVIDENCE=${HYPR_LUA_EVIDENCE_DIR:-"$ROOT/.artifacts/hypr-lua-e2e-$(date +%Y%m%d-
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 HOST_WAYLAND=${WAYLAND_DISPLAY:-wayland-1}
 HOST_HISS=${HYPRLAND_INSTANCE_SIGNATURE:-}
-PLUGIN=${HYPR_LUA_PLUGIN:-/home/kvn/.local/share/hyprland/plugins/hyprglass/hyprglass.so}
+PLUGIN=${HYPR_LUA_PLUGIN:-$HOME/.local/share/hyprland/plugins/hyprglass/hyprglass.so}
 INNER_OUTPUT=E2E-INNER
 INNER_WS=97
 NESTED_HISS=""
@@ -239,7 +239,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-readlink -f /home/kvn/.config/hypr/hyprland.conf >"$EVIDENCE/live-selection.txt"
+readlink -f "$HOME/.config/hypr/hyprland.conf" >"$EVIDENCE/live-selection.txt"
 snapshot_isolation >"$EVIDENCE/host-isolation-before.json"
 
 # Sandbox rollback proof, then reselect live legacy without activating Lua.
@@ -251,7 +251,7 @@ sandbox_link="$sandbox/config/hypr/hyprland.conf"
 XDG_CONFIG_HOME="$sandbox/config" HOME="$sandbox" "$SELECTOR" rollback >"$EVIDENCE/rollback-sandbox.txt"
 [[ $(readlink -f "$sandbox_link") == "$LEGACY" ]] || { printf 'sandbox rollback did not select legacy\n' >&2; exit 1; }
 "$SELECTOR" rollback >"$EVIDENCE/rollback-live.txt"
-live_after=$(readlink -f /home/kvn/.config/hypr/hyprland.conf)
+live_after=$(readlink -f "$HOME/.config/hypr/hyprland.conf")
 [[ $live_after == "$LEGACY" ]] || { printf 'live rollback did not reselect legacy\n' >&2; exit 1; }
 printf '%s\n' "$live_after" >"$EVIDENCE/live-selection.txt"
 jq -n --arg command 'scripts/hypr-lua-config rollback' --arg target "$live_after" \

@@ -48,5 +48,5 @@ color15 = "#ebfafa"
 [extras]
 icon_theme = "Yaru-prussiangreen"
 nvim_colorscheme = "eldritch"
-preview = "/mnt/zer0models/themes/omarchy/omarchy/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/omarchy/backgrounds"
+preview = "omarchy/omarchy/preview.png"
+wallpapers = "omarchy/omarchy/backgrounds"

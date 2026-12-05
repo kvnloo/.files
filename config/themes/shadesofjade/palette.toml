@@ -48,5 +48,5 @@ color15 = "#e6f6f0"
 [extras]
 icon_theme = "Yaru"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/shadesofjade/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/shadesofjade/backgrounds"
+preview = "omarchy/shadesofjade/preview.png"
+wallpapers = "omarchy/shadesofjade/backgrounds"

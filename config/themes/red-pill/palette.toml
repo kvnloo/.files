@@ -47,5 +47,5 @@ color15 = "#e8fff0"
 
 [extras]
 icon_theme = "Yaru-olive-dark"
-preview = "/mnt/zer0models/themes/omarchy/red-pill/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/red-pill/backgrounds"
+preview = "omarchy/red-pill/preview.png"
+wallpapers = "omarchy/red-pill/backgrounds"

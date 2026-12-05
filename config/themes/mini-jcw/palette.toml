@@ -47,5 +47,5 @@ color15 = "#f6f6f8"
 
 [extras]
 icon_theme = "Yaru-red"
-preview = "/mnt/zer0models/themes/omarchy/mini-jcw/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/mini-jcw/backgrounds"
+preview = "omarchy/mini-jcw/preview.png"
+wallpapers = "omarchy/mini-jcw/backgrounds"

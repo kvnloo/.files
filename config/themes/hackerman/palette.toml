@@ -48,5 +48,5 @@ color15 = "#ddf7ff"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "hackerman"
-preview = "/mnt/zer0models/themes/omarchy/hackerman/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/hackerman/backgrounds"
+preview = "omarchy/hackerman/preview.png"
+wallpapers = "omarchy/hackerman/backgrounds"

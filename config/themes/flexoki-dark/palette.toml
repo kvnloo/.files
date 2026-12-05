@@ -48,5 +48,5 @@ color15 = "#cecdc3"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "flexoki-dark"
-preview = "/mnt/zer0models/themes/omarchy/flexoki-dark/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/flexoki-dark/backgrounds"
+preview = "omarchy/flexoki-dark/preview.png"
+wallpapers = "omarchy/flexoki-dark/backgrounds"

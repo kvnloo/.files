@@ -47,5 +47,5 @@ color15 = "#000000"
 
 [extras]
 icon_theme = "Yaru-grey"
-preview = "/mnt/zer0models/themes/omarchy/snow/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/snow/backgrounds"
+preview = "omarchy/snow/preview.png"
+wallpapers = "omarchy/snow/backgrounds"

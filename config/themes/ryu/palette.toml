@@ -48,5 +48,5 @@ color15 = "#fff9ed"
 [extras]
 icon_theme = "Yaru-sage-dark"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/ryu/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/ryu/backgrounds"
+preview = "omarchy/ryu/preview.png"
+wallpapers = "omarchy/ryu/backgrounds"

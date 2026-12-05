@@ -47,5 +47,5 @@ color15 = "#c8c8c8"
 
 [extras]
 icon_theme = "Yaru-magenta"
-preview = "/mnt/zer0models/themes/omarchy/inkypinky/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/inkypinky/backgrounds"
+preview = "omarchy/inkypinky/preview.png"
+wallpapers = "omarchy/inkypinky/backgrounds"

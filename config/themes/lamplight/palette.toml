@@ -47,5 +47,5 @@ color15 = "#f1f1e8"
 
 [extras]
 icon_theme = "Yaru-wartybrown-dark"
-preview = "/mnt/zer0models/themes/omarchy/lamplight/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/lamplight/backgrounds"
+preview = "omarchy/lamplight/preview.png"
+wallpapers = "omarchy/lamplight/backgrounds"

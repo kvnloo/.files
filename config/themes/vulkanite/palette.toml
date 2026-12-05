@@ -47,5 +47,5 @@ color15 = "#dce5e9"
 
 [extras]
 icon_theme = "Yaru-prussiangreen-dark"
-preview = "/mnt/zer0models/themes/omarchy/vulkanite/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/vulkanite/backgrounds"
+preview = "omarchy/vulkanite/preview.png"
+wallpapers = "omarchy/vulkanite/backgrounds"

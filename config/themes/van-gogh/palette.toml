@@ -48,5 +48,5 @@ color15 = "#fff3c4"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "van-gogh"
-preview = "/mnt/zer0models/themes/omarchy/van-gogh/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/van-gogh/backgrounds"
+preview = "omarchy/van-gogh/preview.png"
+wallpapers = "omarchy/van-gogh/backgrounds"

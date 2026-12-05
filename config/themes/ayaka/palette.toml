@@ -47,5 +47,5 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-olive"
-preview = "/mnt/zer0models/themes/omarchy/ayaka/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/ayaka/backgrounds"
+preview = "omarchy/ayaka/preview.png"
+wallpapers = "omarchy/ayaka/backgrounds"

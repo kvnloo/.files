@@ -48,5 +48,5 @@ color15 = "#fad643"
 [extras]
 icon_theme = "Yaru-yellow"
 nvim_colorscheme = "matteblack"
-preview = "/mnt/zer0models/themes/omarchy/gold-rush/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/gold-rush/backgrounds"
+preview = "omarchy/gold-rush/preview.png"
+wallpapers = "omarchy/gold-rush/backgrounds"

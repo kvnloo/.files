@@ -48,5 +48,5 @@ color15 = "#efebdc"
 [extras]
 icon_theme = "Yaru-yellow"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/harbordark/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/harbordark/backgrounds"
+preview = "omarchy/harbordark/preview.png"
+wallpapers = "omarchy/harbordark/backgrounds"

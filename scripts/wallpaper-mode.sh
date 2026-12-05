@@ -17,7 +17,7 @@ set -u
 
 ASSETS=/workspace/SteamLibrary/steamapps/common/wallpaper_engine/assets
 WP_DIR=/workspace/SteamLibrary/steamapps/workshop/content/431960
-WPE=(env SDL_AUDIODRIVER=dummy /home/kvn/.local/opt/linux-wallpaperengine/run --silent --no-audio-processing --fullscreen-pause-only-active --layer background --assets-dir "$ASSETS")
+WPE=(env SDL_AUDIODRIVER=dummy "$HOME/.local/opt/linux-wallpaperengine/run" --silent --no-audio-processing --fullscreen-pause-only-active --layer background --assets-dir "$ASSETS")
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 APPLY_PALETTE="$ROOT/scripts/apply-pywal-theme.sh"
 
@@ -376,7 +376,7 @@ do_guard() {
     mapfile -d '' -t argv < "/proc/$pid/cmdline"
     (( ${#argv[@]} > 1 )) || continue
     kill "$pid" 2>/dev/null || continue
-    env SDL_AUDIODRIVER=dummy /home/kvn/.local/opt/linux-wallpaperengine/run "${argv[@]:1}" >/dev/null 2>&1 &
+    env SDL_AUDIODRIVER=dummy "$HOME/.local/opt/linux-wallpaperengine/run" "${argv[@]:1}" >/dev/null 2>&1 &
     restarted=$((restarted + 1))
   done < <(engine_pids)
   echo "guard: restarted $restarted covered wallpaper engine(s)"

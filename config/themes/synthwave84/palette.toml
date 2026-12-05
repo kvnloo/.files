@@ -47,4 +47,4 @@ color15 = "#ffffff"
 
 [extras]
 nvim_colorscheme = "synthwave84"
-wallpapers = "/mnt/zer0models/themes/omarchy/synthwave84/backgrounds"
+wallpapers = "omarchy/synthwave84/backgrounds"

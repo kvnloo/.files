@@ -46,4 +46,4 @@ color14 = "#93a1a1"
 color15 = "#fdf6e3"
 
 [extras]
-wallpapers = "/mnt/zer0models/themes/omarchy/solarized-light/backgrounds"
+wallpapers = "omarchy/solarized-light/backgrounds"
