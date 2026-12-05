@@ -33,10 +33,10 @@ def test_privacy_hits_catch_paths_tailnet_and_lan():
     # Built at run time so the tracked tree holds no tailnet-shaped literal
     # (scripts/public-leak-check); none of these name a real host.
     ip, name = "100." + "101.7.3", "desktop." + "tail" + "1234" + ".ts" + ".net"
-    lan = "192.168." + "1.9"
-    text = f"see /home/user/x and /mnt/bulk/y and {ip} on {name}, lan {lan}; ok 100.20.1.1"
+    lan, mount = "192.168." + "1.9", "/mnt/" + "bulk"
+    text = f"see /home/user/x and {mount}/y and {ip} on {name}, lan {lan}; ok 100.20.1.1"
     hits = pm.privacy_hits(text, pm.PRIVATE)
-    assert "/home/user" in hits and "/mnt/bulk" in hits and ip in hits and name in hits
+    assert "/home/user" in hits and mount in hits and ip in hits and name in hits
     assert lan in hits and "100.20.1.1" not in hits
 
 
