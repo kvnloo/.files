@@ -55,7 +55,7 @@ class HostSystemTests(unittest.TestCase):
     def test_mount_unit_is_named_after_its_where(self):
         name = host.private_overlay.mount_unit_name
         self.assertEqual(name('/srv/zer0'), 'srv-zer0.mount')
-        self.assertEqual(name('/mnt/bulk-store/'), 'mnt-bulk\\x2dstore.mount')
+        self.assertEqual(name('/srv/bulk-store/'), 'srv-bulk\\x2dstore.mount')
         self.assertEqual(name('/'), '-.mount')
         lives = {e['live'] for e in host.load(SOURCE, False)}
         self.assertIn('/etc/systemd/system/srv-zer0.mount', lives)
