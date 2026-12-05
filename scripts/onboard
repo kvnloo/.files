@@ -107,6 +107,22 @@ is_known_module() {
 
 # --- module implementations -------------------------------------------------
 
+# Print the fleet role (laptop/desktop/mac) of a host, default this one. Per-host files are
+# named by role; the local config (.env.local) says which machine is which. An unknown host
+# prints its own name.
+host_role() {
+  local host=${1:-$(hostname -s)}
+  (
+    . "$REPO_ROOT/scripts/lib/local-env.sh"
+    case "$host" in
+      "${FLEET_LAPTOP_HOST:-laptop}") echo laptop ;;
+      "${FLEET_DESKTOP_HOST:-desktop}") echo desktop ;;
+      "${FLEET_MAC_HOST:-mac}") echo mac ;;
+      *) echo "$host" ;;
+    esac
+  )
+}
+
 run_core_links() {
   local repo="$REPO_ROOT"
   printf '\n==> core-links\n'
@@ -135,7 +151,7 @@ run_core_links() {
     if [[ -f "$HOME/.config/hypr/hyprland.lua" ]]; then
       mkdir -p "$HOME/.config/hypr/config"
       onboard_link "$repo/config/hyprland/config/binds.lua" "$HOME/.config/hypr/config/binds.lua"
-      local host_binds="$repo/config/hyprland/hosts/$(hostname -s)/binds.lua"
+      local host_binds="$repo/config/hyprland/hosts/$(host_role)/binds.lua"
       [[ -f "$host_binds" ]] && onboard_link "$host_binds" "$HOME/.config/hypr/config/device-binds.lua"
       # CachyOS Lua compositor owns monitors, decorations, and the stub
       # hyprland.conf. Do not replace it with the desktop 3-monitor conf.
@@ -204,7 +220,7 @@ run_core_links() {
   local bin command_name
   for bin in workspace-copilot phone-display.sh audio-sink audio-evolve bar-mode.sh \
              desktop-app-launcher.sh desktop-wallpaper-picker.sh wallpaper-mode.sh \
-             reforge-groot-launcher.sh update-all-ui-runner.sh \
+             reforge-desktop-launcher.sh update-all-ui-runner.sh \
              performance-mode.sh performance-pressure.py taildrop-phone.sh \
              taildrop-portal.py tmux-agent-launcher.sh tmux-fleet-switcher.sh \
              tmux-task-menu.sh tmux-widget-grid.sh theme-switcher.sh theme \

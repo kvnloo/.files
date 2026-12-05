@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-root = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "reforge-groot"
+root = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "reforge-desktop"
 lanes = ("system", "flatpak", "firmware", "rust", "python", "node")
 
 def read(name: str, default: str) -> str:
