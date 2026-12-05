@@ -212,7 +212,7 @@ import private_overlay  # noqa: E402
 # there is no hard-coded fallback address.
 LOCAL_PORT = 11530
 try:
-    LOCAL_HOST = private_overlay.require('GROOT_TAILNET_IP')
+    LOCAL_HOST = private_overlay.require('DESKTOP_TAILNET_IP')
     LOCAL_URL = f'http://{LOCAL_HOST}:{LOCAL_PORT}/v1/chat/completions'
     LOCAL_ROUTE_ERROR = None
 except private_overlay.PrivateOverlayError as exc:

@@ -18,8 +18,8 @@ A peer is listed when all of these hold:
 
 Names and users come from ~/.config/tern/hosts.names ("<ip> <name> [user]");
 otherwise the name is the MagicDNS label and the user is kvn. An <ip> may be a
-${KEY} reference into the private overlay ($DOTFILES_PRIVATE_DIR/private.env,
-default ~/.config/dotfiles/private.env); an unset key is an error, never skipped.
+${KEY} reference into the local config ($DOTFILES_LOCAL_ENV, default
+~/.config/dotfiles/private.env -> <repo>/.env.local); an unset key is an error, never skipped.
 The file is written atomically, and only when its contents change.
 
   tern-hosts-sync             sync once
@@ -36,12 +36,14 @@ VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
 def private_env():
-    """KEY=VALUE pairs of the private overlay (this script is installed standalone on
-    phones, so it reads the file itself; same format as scripts/private_overlay.py)."""
-    base = Path(os.environ.get("DOTFILES_PRIVATE_DIR") or "~/.config/dotfiles").expanduser()
+    """KEY=VALUE pairs of the local config (this script is installed standalone on phones,
+    so it reads the file itself; same format as scripts/private_overlay.py). The file is
+    $DOTFILES_LOCAL_ENV, else ~/.config/dotfiles/private.env, which core-links points at
+    the repo's .env.local."""
+    path = Path(os.environ.get("DOTFILES_LOCAL_ENV") or "~/.config/dotfiles/private.env").expanduser()
     out = {}
     try:
-        text = (base / "private.env").read_text()
+        text = path.read_text()
     except FileNotFoundError:
         text = ""
     for line in text.splitlines():
@@ -53,14 +55,14 @@ def private_env():
             if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
                 value = value[1:-1]
             out[key] = value
-    return {**out, **os.environ}, base / "private.env"
+    return {**out, **os.environ}, path
 
 
 def fill(token, env, source):
     def value(m):
         if not env.get(m.group(1)):
             raise SystemExit(f"tern-hosts-sync: {NAMES}: {m.group(1)} is not set in {source} "
-                             "(see config/private.example.env in the .files repo)")
+                             "(see .env.example in the .files repo)")
         return env[m.group(1)]
     return VAR.sub(value, token)
 

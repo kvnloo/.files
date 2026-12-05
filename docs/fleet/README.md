@@ -638,7 +638,7 @@ For the RTX 2080 Super PC, the Oracle VM, and cursor/cos once identified:
    `capabilities`/`toolchains` if it should build, kubelet reservations sized
    to its RAM) and a `node-<name>` flavor in
    `config/k3s/kueue/queues.yaml`. Its `tailnet_ip` goes only in the untracked
-   `~/.config/dotfiles/hosts.private.yaml` (see `config/hosts.private.example.yaml`).
+   `config/hosts.local.yaml` (see `config/hosts.example.yaml`).
 4. Join k3s (docs/k3s/ONBOARDING.md "Joining an agent"), then from groot:
    ```sh
    scripts/fleet enroll <name> --port 22     # hardening; opens 2222 for groot
@@ -820,7 +820,7 @@ The spare S22+ (SM-S906U1) runs the same polite lane as the S25. Differences:
 Rebuild or repair it from groot (idempotent):
 
 ```sh
-. ~/.config/dotfiles/private.env   # tailnet addresses: see config/private.example.env
+. ~/.config/dotfiles/private.env   # tailnet addresses: see .env.example
 scripts/fleet-phone-clone.sh "root@$S25_TAILNET_IP" "root@$S22_TAILNET_IP" --port 8022 --model SM-S906U1
 scripts/fleet nodes && scripts/fleet health --node s22
 scripts/fleet run s22 --no-src -- uname -a
@@ -996,7 +996,7 @@ helps; disabling the freezer phone-wide would not keep Linux alive.
 4. From groot: `pacman -S --needed python` in the guest if missing, then
    `scripts/fleet-phone-clone.sh "root@$S25_TAILNET_IP" root@<guest-ip> --port <port> --model <model>`.
    Add the phone under `nodes:` (copy `galaxy-s22plus`) and its `tailnet_ip` to the
-   untracked `~/.config/dotfiles/hosts.private.yaml` (see `config/hosts.private.example.yaml`).
+   untracked `config/hosts.local.yaml` (see `config/hosts.example.yaml`).
 
 ## Tailscale SSH
 

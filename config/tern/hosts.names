@@ -1,9 +1,9 @@
 # <tailscale-ip> <sidebar-name> [user] — optional overrides for tern-hosts-sync.
 # Shared by every machine; each machine leaves itself out automatically.
 # Addresses are ${...} references into the untracked private overlay
-# (~/.config/dotfiles/private.env, see config/private.example.env): tern-hosts-sync
+# (~/.config/dotfiles/private.env, see .env.example): tern-hosts-sync
 # fills them at run time and fleet-phone-setup.sh installs a filled copy on phones.
-${GROOT_TAILNET_IP}  groot  kvn
-${MBP_TAILNET_IP}    mbp    kvn
+${DESKTOP_TAILNET_IP}  groot  kvn
+${LAPTOP_TAILNET_IP}    mbp    kvn
 ${S25_TAILNET_IP}    s25    root
 ${S22_TAILNET_IP}    s22    root

@@ -35,7 +35,7 @@ class LeakCheck(unittest.TestCase):
                 self.assertEqual(result.stdout.strip(), f'{path}:1: {rule}')
                 self.assertNotIn(value, result.stdout + result.stderr)
             ok = Path(tmp) / 'ok.txt'
-            ok.write_text('a 100.64.0.10 b host.example.ts.net c 100.64.0.0/10 ${GROOT_TAILNET_IP}\n')
+            ok.write_text('a 100.64.0.10 b host.example.ts.net c 100.64.0.0/10 ${DESKTOP_TAILNET_IP}\n')
             for rule in LEAKS:
                 (Path(tmp) / f'{rule}.txt').unlink()
             self.assertEqual(check('--skip', SKIP, tmp).returncode, 0)
@@ -54,7 +54,7 @@ class LeakCheck(unittest.TestCase):
             guard.chmod(0o755)
             shutil.copy2(CHECK, repo / 'scripts/public-leak-check')
             subprocess.run(['git', 'init', '-q', str(repo)], check=True)
-            (repo / 'unit.service').write_text('ExecStart=srv --host ${GROOT_TAILNET_IP}\n')
+            (repo / 'unit.service').write_text('ExecStart=srv --host ${DESKTOP_TAILNET_IP}\n')
             subprocess.run(['git', '-C', str(repo), 'add', '-A'], check=True)
             env = {**os.environ, 'PATH': f'{tools}{os.pathsep}{os.environ["PATH"]}'}
             hook = [str(ROOT / '.githooks/pre-commit')]

@@ -10,7 +10,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 # Reserved example tailnet addresses (fixture overlay), also under plain `unittest`.
-os.environ.setdefault('DOTFILES_PRIVATE_DIR', str(ROOT / 'tests/fixtures/private-overlay'))
+os.environ.setdefault('DOTFILES_LOCAL_ENV', str(ROOT / '.env.example'))
+os.environ.setdefault('DOTFILES_LOCAL_HOSTS', str(ROOT / 'config/hosts.example.yaml'))
 loader = importlib.machinery.SourceFileLoader('dash_install', str(ROOT / 'scripts/install-dash-services'))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 module = importlib.util.module_from_spec(spec)
@@ -70,8 +71,8 @@ class DashServices(unittest.TestCase):
 
     def test_tracked_env_names_no_tailnet_address_and_missing_key_stops_install(self):
         for name in ('bridge', 'metro'):
-            self.assertIn('${GROOT_TAILNET_IP}', (ROOT / f'config/dash-services/{name}.env').read_text())
-        with self.assertRaisesRegex(module.private_overlay.PrivateOverlayError, 'GROOT_TAILNET_IP'):
+            self.assertIn('${DESKTOP_TAILNET_IP}', (ROOT / f'config/dash-services/{name}.env').read_text())
+        with self.assertRaisesRegex(module.private_overlay.PrivateOverlayError, 'DESKTOP_TAILNET_IP'):
             module.render(ROOT, 'config/dash-services/bridge.env', env={})
 
 if __name__ == '__main__':

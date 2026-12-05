@@ -1,116 +1,135 @@
-# Migration: private network overlay
+# Migration: local config (.env.local)
 
-This repo no longer names a real tailnet address or tailnet name. Everything that
-needs one reads the untracked private overlay instead:
+This repo names no real tailnet address, tailnet name, host name or machine path.
+Everything that needs one reads the untracked local config instead:
 
-    ${DOTFILES_PRIVATE_DIR:-~/.config/dotfiles}/private.env          KEY=VALUE
-    ${DOTFILES_PRIVATE_DIR:-~/.config/dotfiles}/hosts.private.yaml   per-node data
+    <repo>/.env.local              KEY=value, every machine value (gitignored)
+    <repo>/config/hosts.local.yaml per-node data for the fleet registry (gitignored)
 
-Both names are in `.gitignore`. `config/private.example.env` and
-`config/hosts.private.example.yaml` document every key with reserved example
-values. systemd units always read `%h/.config/dotfiles/private.env`, so if you set
-`DOTFILES_PRIVATE_DIR`, also symlink that path to your directory.
+`.env.example` and `config/hosts.example.yaml` are the tracked templates. They list
+every key with a neutral placeholder (100.64.0.x, example.ts.net, /home/user).
 
-A missing key is an error that names the key and the file. Nothing falls back to a
-built-in address.
+Lookup, first match wins: the process environment, then `$DOTFILES_LOCAL_ENV` (an
+explicit file), then `<repo>/.env.local`, then the legacy
+`~/.config/dotfiles/private.env` (read only). Python reads it through
+`scripts/private_overlay.py` (`get`, `require`, `expand`); shell scripts source
+`scripts/lib/local-env.sh`, which exports the same keys and never overrides one that is
+already set. `config/hosts.local.yaml` can be moved with `$DOTFILES_LOCAL_HOSTS`.
 
-## 1. Write the overlay first (before deploying this change)
+A missing required key is an error that names the key and the file. Nothing falls back
+to a built-in address.
 
-Write it on groot (everything), and on every machine where `scripts/onboard run
-core-links` linked `~/.config/tern/hosts.names` (mbp). Phones need no overlay:
-`fleet-phone-setup.sh` installs an already-filled `hosts.names` on them.
+## 1. Fill .env.local (before deploying this change)
 
-`~/.config/dotfiles/private.env` (mode 0600). Replace each `<fill>` with the value
-that was previously hard-coded in this repo. Don't write real values anywhere in
-the repo.
+On every machine that runs this repo's scripts or units (the desktop for everything,
+the laptop for Tern). Phones need nothing: `fleet-phone-setup.sh` installs an
+already-filled `hosts.names` on them.
 
 ```sh
-install -d -m 0700 ~/.config/dotfiles
-install -m 0600 /dev/null ~/.config/dotfiles/private.env
-cat > ~/.config/dotfiles/private.env <<'EOF'
-# groot: k3s server, Dash bridge/Metro, z0 farm llama.cpp router, LumenFold fallback,
-# service-watch local triage route, k3s smoke-job targets, Tern sidebar
-GROOT_TAILNET_IP=<fill>
-# mbp: fleet host lane, Tern sidebar
-MBP_TAILNET_IP=<fill>
-# omarchy-phone (S25 Ultra): Omarchy/PRoot guest node, Android Tailscale app node
-S25_TAILNET_IP=<fill>
-S25_ADB_HOST=<fill>
-# galaxy-s22plus (S22+): localhost-0 guest node, Android Tailscale app node
-S22_TAILNET_IP=<fill>
-S22_ADB_HOST=<fill>
-# lenovo-tab: Android Tailscale app node
-TAB_TAILNET_IP=<fill>
-# MagicDNS suffix (docs/operator commands only), the part after the host label in <host>.<tailnet>.ts.net
-TAILNET_DOMAIN=<fill>
-EOF
+cd <repo>
+install -m 0600 .env.example .env.local
+$EDITOR .env.local            # replace every placeholder with this machine's value
+scripts/onboard run core-links
 ```
 
-Where each value came from on `master` before this change:
+The format is plain `KEY=value`: no `export`, no quotes, no spaces in values. One file
+then works as a systemd `EnvironmentFile=`, an `environment.d` file, `set -a; . file`
+and the Python parser. Secrets do not go here; they stay in `secrets/.env` (dotenvx).
+
+`core-links` links both of these to `<repo>/.env.local`, so systemd user units and the
+user manager see the same values:
+
+    ~/.config/dotfiles/private.env
+    ~/.config/environment.d/00-dotfiles-local.conf
+
+If you already had a real `~/.config/dotfiles/private.env` from the earlier overlay,
+copy its values into `.env.local` (renaming keys per the table below) before running
+`core-links`. It backs up the old file and replaces it with the link.
+
+### Renamed keys
+
+| Old key (private overlay) | New key (.env.local) |
+|---------------------------|----------------------|
+| `GROOT_TAILNET_IP` | `DESKTOP_TAILNET_IP` |
+| `MBP_TAILNET_IP` | `LAPTOP_TAILNET_IP` |
+| `S25_TAILNET_IP`, `S25_ADB_HOST`, `S22_TAILNET_IP`, `S22_ADB_HOST`, `TAB_TAILNET_IP`, `TAILNET_DOMAIN` | unchanged |
+| `$DOTFILES_PRIVATE_DIR` (directory) | `$DOTFILES_LOCAL_ENV` (file) and `$DOTFILES_LOCAL_HOSTS` (file) |
+| `config/private.example.env` | `.env.example` |
+| `config/hosts.private.example.yaml` | `config/hosts.example.yaml` |
+| `~/.config/dotfiles/hosts.private.yaml` | `<repo>/config/hosts.local.yaml` |
+
+### Where each value came from
 
 | Key | Previously in |
 |-----|---------------|
-| GROOT_TAILNET_IP | `config/fleet/nodes.yaml` groot `tailnet_ip`; `config/dash-services/*.env`; `config/systemd/user/z0-farm-llama.service` |
-| MBP_TAILNET_IP | `config/fleet/nodes.yaml` mbp `tailnet_ip` |
-| S25_TAILNET_IP | `config/fleet/nodes.yaml` omarchy-phone `tailnet_ip` |
-| S25_ADB_HOST | `config/fleet/nodes.yaml` omarchy-phone `android.adb_host` |
-| S22_TAILNET_IP | `config/fleet/nodes.yaml` galaxy-s22plus `tailnet_ip` |
-| S22_ADB_HOST | `config/fleet/nodes.yaml` galaxy-s22plus `android.adb_host` |
-| TAB_TAILNET_IP | `config/fleet/nodes.yaml` lenovo-tab `tailnet_ip` (same value as its `adb_host`) |
-| TAILNET_DOMAIN | `docs/SETUP.md` (the MagicDNS suffix in the phone's Tern login) |
+| `FLEET_DESKTOP_HOST`, `FLEET_LAPTOP_HOST`, `FLEET_MAC_HOST` | host names in scripts, docs and `.github` templates |
+| `DESKTOP_TAILNET_IP` | `config/fleet/nodes.yaml` desktop `tailnet_ip`; `config/dash-services/*.env`; `config/systemd/user/z0-farm-llama.service` |
+| `LAPTOP_TAILNET_IP` | `config/fleet/nodes.yaml` laptop `tailnet_ip` |
+| `S25_TAILNET_IP` | `config/fleet/nodes.yaml` omarchy-phone `tailnet_ip` |
+| `S25_ADB_HOST` | `config/fleet/nodes.yaml` omarchy-phone `android.adb_host` |
+| `S22_TAILNET_IP` | `config/fleet/nodes.yaml` galaxy-s22plus `tailnet_ip` |
+| `S22_ADB_HOST` | `config/fleet/nodes.yaml` galaxy-s22plus `android.adb_host` |
+| `TAB_TAILNET_IP` | `config/fleet/nodes.yaml` lenovo-tab `tailnet_ip` (same value as its `adb_host`) |
+| `TAILNET_DOMAIN` | `docs/SETUP.md` (the MagicDNS suffix in the phone's Tern login) |
+| `ZER0_STORAGE_ROOT` | the bulk-storage mount path in units, scripts and docs (default `$HOME/.local/share/zer0`) |
+| `THEME_WALLPAPER_ROOT` | the theme wallpaper paths (default `${ZER0_STORAGE_ROOT}/themes`) |
+| `FLEET_JOB_USER` | the remote job user's name and home in fleet scripts |
+| `HERMES_DEFAULT_PROFILE` | the default Hermes profile name |
+| `HOMEBREW_PREFIX` | the Linuxbrew prefix hardcoded in `config/zsh/external.zsh` (macOS needs none) |
 
-`~/.config/dotfiles/hosts.private.yaml` needs no filling. Its strings are
-`${KEY}` references into `private.env`, so copy the example as it is:
+Git identity moved out of the tracked `.gitconfig`, which now includes
+`~/.gitconfig.local` (gitignored). Write yours once:
 
 ```sh
-install -m 0600 config/hosts.private.example.yaml ~/.config/dotfiles/hosts.private.yaml
+git config --file ~/.gitconfig.local user.name  "<name>"
+git config --file ~/.gitconfig.local user.email "<email>"
 ```
 
-(the copy holds exactly this mapping)
+### config/hosts.local.yaml
 
-```yaml
-nodes:
-  groot:          {tailnet_ip: ${GROOT_TAILNET_IP}}
-  mbp:            {tailnet_ip: ${MBP_TAILNET_IP}}
-  omarchy-phone:  {tailnet_ip: ${S25_TAILNET_IP}, android: {adb_host: ${S25_ADB_HOST}}}
-  galaxy-s22plus: {tailnet_ip: ${S22_TAILNET_IP}, android: {adb_host: ${S22_ADB_HOST}}}
-  lenovo-tab:     {tailnet_ip: ${TAB_TAILNET_IP}, android: {adb_host: ${TAB_TAILNET_IP}}}
+It needs no filling. Its strings are `${KEY}` references into `.env.local`, and its
+nodes are named by the role aliases in `config/fleet/nodes.yaml`, so copy the example as
+it is:
+
+```sh
+install -m 0600 config/hosts.example.yaml config/hosts.local.yaml
 ```
 
 Verify. Values are never printed, and the command exits 0 only when every key is set:
 
 ```sh
 scripts/private-overlay check
-scripts/fleet nodes        # every node resolves; no "missing private host value" error
+scripts/private-overlay path   # the files in effect
+scripts/fleet nodes            # every node resolves; no "missing local host value" error
 ```
 
 ## 2. Deploy, then restart these
 
-groot, systemd user units:
+Desktop, systemd user units:
 
 | Unit | How | Why |
 |------|-----|-----|
-| `z0-farm-llama.service` | `scripts/apply-z0-farm` (copies the unit and restarts it) | `EnvironmentFile=` + `--host ${GROOT_TAILNET_IP}` |
+| `z0-farm-llama.service` | `scripts/apply-z0-farm` (copies the unit and restarts it) | `EnvironmentFile=-` + `--host ${DESKTOP_TAILNET_IP}` |
 | `lumenfold-tailnet-fallback.service` | `systemctl --user daemon-reload && systemctl --user restart lumenfold-tailnet-fallback.service` | same |
-| `dash-bridge.service`, `dash-metro.service`, `dash-metro-relay.service` | `scripts/install-dash-services --dash-repo <dash checkout> --activate`, then `systemctl --user restart` the three | env files are now rendered from the overlay at install time |
-| `service-watch.service` | `systemctl --user restart service-watch.service` (after the files-live release updates) | local llama route from the overlay |
-| `dash-log-watch.service` | `systemctl --user restart dash-log-watch.service` | approved phone address from the overlay |
+| `dash-bridge.service`, `dash-metro.service`, `dash-metro-relay.service` | `scripts/install-dash-services --dash-repo <dash checkout> --activate`, then `systemctl --user restart` the three | env files are rendered from `.env.local` at install time |
+| `service-watch.service` | `systemctl --user restart service-watch.service` (after the files-live release updates) | local llama route from `.env.local` |
+| `dash-log-watch.service` | `systemctl --user restart dash-log-watch.service` | approved phone address from `.env.local` |
 | `host-drift.timer` | `scripts/install-host-drift --apply` | ships `private_overlay.py`; compares rendered dash env files |
 | `artifact-leases.timer` | `scripts/install-artifact-leases.sh --activate` | ships `private_overlay.py`; S25 guest address |
 | `host-optimizer.path` (fleet-steward) | `scripts/apply-agent-oom` | closure includes `private_overlay.py` |
-| `tern-hosts-sync.timer` | `systemctl --user start tern-hosts-sync.service` once | `hosts.names` now holds `${...}` references |
+| `tern-hosts-sync.timer` | `systemctl --user start tern-hosts-sync.service` once | `hosts.names` holds `${...}` references |
 
 Phones: re-run `scripts/fleet-phone-setup.sh root@<guest-ip> ...` (or
 `scripts/fleet enroll <node>`) so each guest gets the filled `hosts.names`. The
 running `tern-hosts` runsv service rereads that file every 120 s. A restart is only
-needed to pick up the new `tern-hosts-sync` code (`sv restart` that service).
+needed to pick up new `tern-hosts-sync` code (`sv restart` that service).
 
-mbp: once the repo is pulled, run `tern-hosts-sync` once.
+Laptop: once the repo is pulled, run `tern-hosts-sync` once.
 
 Git hooks: run `scripts/setup-phone-caps-hooks.sh` again so the stamped pre-commit
 hook includes `scripts/public-leak-check`.
 
-k3s smoke jobs that probe groot's address now go through the renderer:
+k3s smoke jobs that probe the desktop's address go through the renderer:
 `scripts/private-overlay render config/k3s/smoke/isolation-job.yaml | kubectl create -f -`.
 `scripts/setup-k3s.sh admit` does this on its own.
 
@@ -122,7 +141,7 @@ tree against your real values too, without writing them down:
 
 ```sh
 scripts/public-leak-check --skip personal-path,mount-path,personal-email \
-  --denylist <(sed -n 's/^[A-Z0-9_]*=//p' ~/.config/dotfiles/private.env)
+  --denylist <(sed -n 's/^[A-Z0-9_]*=//p' .env.local)
 ```
 
 Git history still holds the old values. Removing them would need a history rewrite

@@ -70,7 +70,7 @@ def merge(a, b):
 
 
 def registry():
-    """nodes.yaml merged with the untracked hosts.private.yaml (tailnet addresses)."""
+    """nodes.yaml merged with the untracked config/hosts.local.yaml (tailnet addresses)."""
     try:
         reg = private_overlay.merge_registry(yaml.safe_load(REGISTRY.read_text()))
     except private_overlay.PrivateOverlayError as exc:

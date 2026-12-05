@@ -11,7 +11,8 @@ from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Reserved example tailnet addresses (fixture overlay), also under plain `unittest`.
-os.environ.setdefault("DOTFILES_PRIVATE_DIR", str(ROOT / "tests/fixtures/private-overlay"))
+os.environ.setdefault("DOTFILES_LOCAL_ENV", str(ROOT / ".env.example"))
+os.environ.setdefault("DOTFILES_LOCAL_HOSTS", str(ROOT / "config/hosts.example.yaml"))
 sys.path.insert(0, str(ROOT / "scripts"))
 fleet = importlib.machinery.SourceFileLoader('fleet_admission', str(ROOT/'scripts/fleet')).load_module()
 classifier = importlib.machinery.SourceFileLoader('agent_classifier', str(ROOT/'scripts/agent-resource-classify')).load_module()

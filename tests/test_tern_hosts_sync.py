@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-FIXTURE = ROOT / 'tests/fixtures/private-overlay'
+FIXTURE = ROOT / '.env.example'
 loader = importlib.machinery.SourceFileLoader('tern_hosts_sync', str(ROOT / 'scripts/tern-hosts-sync'))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 sync = importlib.util.module_from_spec(spec)
@@ -57,7 +57,7 @@ class RenderTests(unittest.TestCase):
 
 class PrivateOverlayNames(unittest.TestCase):
     def test_tracked_names_resolve_from_private_overlay(self):
-        with patch.dict(os.environ, {'DOTFILES_PRIVATE_DIR': str(FIXTURE)}):
+        with patch.dict(os.environ, {'DOTFILES_LOCAL_ENV': str(FIXTURE)}):
             named = sync.names(ROOT / 'config/tern/hosts.names')
         self.assertEqual(named, {GROOT: ('groot', 'kvn'), MBP: ('mbp', 'kvn'),
                                  S25: ('s25', 'root'), S22: ('s22', 'root')})
@@ -72,17 +72,17 @@ class PrivateOverlayNames(unittest.TestCase):
 
     def test_missing_private_key_fails_loudly(self):
         with tempfile.TemporaryDirectory() as empty, \
-             patch.dict(os.environ, {'DOTFILES_PRIVATE_DIR': empty}):
-            os.environ.pop('GROOT_TAILNET_IP', None)
+             patch.dict(os.environ, {'DOTFILES_LOCAL_ENV': empty + '/.env.local'}):
+            os.environ.pop('DESKTOP_TAILNET_IP', None)
             with self.assertRaises(SystemExit) as failed:
                 sync.names(ROOT / 'config/tern/hosts.names')
-        self.assertIn('GROOT_TAILNET_IP', str(failed.exception))
+        self.assertIn('DESKTOP_TAILNET_IP', str(failed.exception))
 
     def test_literal_names_need_no_overlay(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'hosts.names'
             path.write_text(f'{S22} s22 root\n')
-            with patch.dict(os.environ, {'DOTFILES_PRIVATE_DIR': tmp}):
+            with patch.dict(os.environ, {'DOTFILES_LOCAL_ENV': tmp + '/.env.local'}):
                 self.assertEqual(sync.names(path), {S22: ('s22', 'root')})
 
 

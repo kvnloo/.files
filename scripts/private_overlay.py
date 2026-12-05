@@ -1,18 +1,23 @@
-"""Private network overlay: the owner's tailnet identity, read at run time, never committed.
+"""Local config: the owner's machine values (tailnet addresses, host names, storage paths),
+read at run time, never committed.
 
-This public repo names no real tailnet address or MagicDNS name. Those values live in
-one untracked directory:
+The public repo names no real address, host name or machine path. Those values live in one
+untracked KEY=VALUE file. The process environment beats the file; the file is the first of
+these that applies:
 
-  $DOTFILES_PRIVATE_DIR            (default: ~/.config/dotfiles)
-    private.env                    KEY=VALUE pairs for env files, units, shell and scripts
-    hosts.private.yaml             structured per-node data merged into config/fleet/nodes.yaml;
-                                   its strings may reference private.env as ${KEY}
+  $DOTFILES_LOCAL_ENV              an explicit file (tests, one-off runs); used even if missing
+  <repo>/.env.local                the canonical file (gitignored)
+  ~/.config/dotfiles/private.env   legacy location, read only; `scripts/onboard run core-links`
+                                   makes it a symlink to <repo>/.env.local
 
-Every key is documented in config/private.example.env and config/hosts.private.example.yaml.
-A missing required key raises PrivateOverlayError with a message naming the key and the
-file; nothing falls back to a hard-coded host.
+Structured per-node data lives in <repo>/config/hosts.local.yaml (or $DOTFILES_LOCAL_HOSTS)
+and is merged into config/fleet/nodes.yaml; its strings may reference .env.local keys as ${KEY}.
 
-Stdlib only, except load_hosts(), which imports PyYAML when hosts.private.yaml exists.
+Every key is documented in .env.example and config/hosts.example.yaml. A missing required key
+raises PrivateOverlayError naming the key and the file; nothing falls back to a hard-coded host.
+scripts/lib/local-env.sh is the shell twin of this lookup.
+
+Stdlib only, except load_hosts(), which imports PyYAML when the hosts file exists.
 """
 from __future__ import annotations
 
@@ -20,23 +25,35 @@ import os
 import re
 from pathlib import Path
 
-ENV_FILE = "private.env"
-HOSTS_FILE = "hosts.private.yaml"
-EXAMPLE_ENV = "config/private.example.env"
-EXAMPLE_HOSTS = "config/hosts.private.example.yaml"
+REPO = Path(__file__).resolve().parent.parent
+EXAMPLE_ENV = ".env.example"
+EXAMPLE_HOSTS = "config/hosts.example.yaml"
+LEGACY_ENV = "~/.config/dotfiles/private.env"
 _VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
 class PrivateOverlayError(RuntimeError):
-    """A required private value is missing or unreadable."""
+    """A required local value is missing or unreadable."""
 
 
-def private_dir() -> Path:
-    return Path(os.environ.get("DOTFILES_PRIVATE_DIR") or "~/.config/dotfiles").expanduser()
+def env_file() -> Path:
+    """The local KEY=VALUE file in effect (it may not exist)."""
+    explicit = os.environ.get("DOTFILES_LOCAL_ENV")
+    if explicit:
+        return Path(explicit).expanduser()
+    canonical = REPO / ".env.local"
+    legacy = Path(LEGACY_ENV).expanduser()
+    return legacy if not canonical.exists() and legacy.exists() else canonical
 
 
-def parse_env(text: str, source: str = ENV_FILE) -> dict:
-    """KEY=VALUE lines; `export ` prefixes, blank lines, # comments and matching quotes allowed."""
+def hosts_file() -> Path:
+    """The structured local host data in effect (it may not exist)."""
+    return Path(os.environ.get("DOTFILES_LOCAL_HOSTS") or REPO / "config/hosts.local.yaml").expanduser()
+
+
+def parse_env(text: str, source: str = ".env.local") -> dict:
+    """KEY=VALUE lines; blank lines and # comments allowed. Legacy files may also use
+    `export ` prefixes and matching quotes, so both are accepted."""
     out = {}
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
@@ -55,9 +72,9 @@ def parse_env(text: str, source: str = ENV_FILE) -> dict:
     return out
 
 
-def load_env(directory: Path | None = None) -> dict:
-    """The private KEY=VALUE map; {} when the file does not exist."""
-    path = (directory or private_dir()) / ENV_FILE
+def load_env(path: Path | None = None) -> dict:
+    """The local KEY=VALUE map; {} when the file does not exist."""
+    path = path or env_file()
     try:
         return parse_env(path.read_text(), str(path))
     except FileNotFoundError:
@@ -67,14 +84,19 @@ def load_env(directory: Path | None = None) -> dict:
 
 
 def values() -> dict:
-    """private.env, overridden by the process environment."""
+    """The local file, overridden by the process environment."""
     return {**load_env(), **os.environ}
+
+
+def get(key: str, default: str | None = None) -> str | None:
+    """One value, or default when it is unset or empty (for keys that have a sane default)."""
+    return values().get(key) or default
 
 
 def _missing(keys) -> PrivateOverlayError:
     return PrivateOverlayError(
-        f"missing private key(s) {', '.join(sorted(keys))} in {private_dir() / ENV_FILE}; "
-        f"copy {EXAMPLE_ENV} there and fill it (or set DOTFILES_PRIVATE_DIR)")
+        f"missing local key(s) {', '.join(sorted(keys))} in {env_file()}; "
+        f"copy {EXAMPLE_ENV} to {REPO / '.env.local'} and fill it (or set DOTFILES_LOCAL_ENV)")
 
 
 def require(*keys: str, env: dict | None = None):
@@ -87,7 +109,7 @@ def require(*keys: str, env: dict | None = None):
 
 
 def expand(text: str, env: dict | None = None) -> str:
-    """Replace every ${KEY} with its private value; any unset key is an error."""
+    """Replace every ${KEY} with its local value; any unset key is an error."""
     env = values() if env is None else env
     missing = {m.group(1) for m in _VAR.finditer(text) if not env.get(m.group(1))}
     if missing:
@@ -107,14 +129,14 @@ def expand_tree(node, env: dict | None = None):
     return node
 
 
-def load_hosts(directory: Path | None = None) -> dict:
-    """The parsed hosts.private.yaml; {} when the file does not exist."""
-    path = (directory or private_dir()) / HOSTS_FILE
+def load_hosts(path: Path | None = None) -> dict:
+    """The parsed config/hosts.local.yaml; {} when the file does not exist."""
+    path = path or hosts_file()
     if not path.exists():
         return {}
     try:
         import yaml
-    except ModuleNotFoundError as exc:  # never silently ignore an overlay that exists
+    except ModuleNotFoundError as exc:  # never silently ignore a hosts file that exists
         raise PrivateOverlayError(f"PyYAML is required to read {path}") from exc
     try:
         data = yaml.safe_load(path.read_text()) or {}
@@ -122,7 +144,7 @@ def load_hosts(directory: Path | None = None) -> dict:
         raise PrivateOverlayError(f"cannot read {path}: {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("nodes") or {}, dict):
         raise PrivateOverlayError(f"{path}: expected a mapping with a `nodes` mapping")
-    # Values may be ${KEY} references into private.env, so each address is written once.
+    # Values may be ${KEY} references into .env.local, so each address is written once.
     return expand_tree(data)
 
 
@@ -135,18 +157,39 @@ def deep_merge(base, overlay):
     return out
 
 
-def merge_registry(registry: dict, hosts: dict | None = None, strict: bool = True) -> dict:
-    """config/fleet/nodes.yaml with the `nodes` of hosts.private.yaml merged in.
+def _aliases(nodes: dict) -> dict:
+    return {a: name for name, node in nodes.items() for a in (node or {}).get("aliases") or []}
 
-    The overlay may only add values to nodes the public registry declares, so a typo
-    cannot enroll a phantom node (strict); strict=False ignores them for partial exports.
+
+def _tracked_nodes() -> dict:
+    import yaml
+    try:
+        return yaml.safe_load((REPO / "config/fleet/nodes.yaml").read_text()).get("nodes") or {}
+    except (OSError, AttributeError, yaml.YAMLError):
+        return {}
+
+
+def merge_registry(registry: dict, hosts: dict | None = None, strict: bool = True) -> dict:
+    """config/fleet/nodes.yaml with the `nodes` of config/hosts.local.yaml merged in.
+
+    Local entries may name a node by registry name or by one of its `aliases`, so the
+    local file can use roles (desktop, laptop) instead of host names. The overlay may only
+    add values to nodes the public registry declares, so a typo cannot enroll a phantom
+    node (strict); strict=False ignores them for partial exports.
     """
     hosts = load_hosts() if hosts is None else hosts
-    private = hosts.get("nodes") or {}
     public = registry.get("nodes") or {}
+    alias = _aliases(public)
+    if set(hosts.get("nodes") or {}) - set(alias) - set(public):
+        # A partial export may drop `aliases`; the tracked registry still names them.
+        alias = {**_aliases(_tracked_nodes()), **alias}
+    private = {}
+    for key, value in (hosts.get("nodes") or {}).items():
+        name = alias.get(key, key)
+        private[name] = deep_merge(private.get(name) or {}, value or {})
     unknown = sorted(set(private) - set(public))
     if unknown and strict:
-        raise PrivateOverlayError(f"{private_dir() / HOSTS_FILE}: nodes {', '.join(unknown)} "
+        raise PrivateOverlayError(f"{hosts_file()}: nodes {', '.join(unknown)} "
                                   "are not declared in config/fleet/nodes.yaml")
     merged = dict(registry)
     merged["nodes"] = {name: deep_merge(node, private.get(name) or {}) for name, node in public.items()}
@@ -168,5 +211,6 @@ def missing_node_keys(nodes: dict, needs: dict) -> list:
 
 def hosts_error(missing) -> PrivateOverlayError:
     return PrivateOverlayError(
-        f"missing private host value(s) {', '.join(missing)} in {private_dir() / HOSTS_FILE}; "
-        f"copy {EXAMPLE_HOSTS} there and fill it (or set DOTFILES_PRIVATE_DIR)")
+        f"missing local host value(s) {', '.join(missing)} in {hosts_file()}; "
+        f"copy {EXAMPLE_HOSTS} to {REPO / 'config/hosts.local.yaml'} and fill it "
+        "(or set DOTFILES_LOCAL_HOSTS)")

@@ -31,13 +31,20 @@ config/sunshine/Sunshine.log
 .local/
 **/.local/state/dotfiles/
 
-# Private network overlay (tailnet addresses and names): lives in ~/.config/dotfiles
-# or $DOTFILES_PRIVATE_DIR, never here. Only the example files and the test fixture
-# (reserved example values) are tracked; scripts/public-leak-check guards the rest.
+# Local config (machine values: addresses, host names, paths, identity). The root
+# .env.local is covered by `.env.*` below; structured data is <name>.local.<ext> beside a
+# tracked <name>.example.<ext>. Only the examples are tracked; scripts/public-leak-check
+# guards the rest. See .env.example and MIGRATION.md.
 private.env
-hosts.private.yaml
-!tests/fixtures/private-overlay/private.env
-!tests/fixtures/private-overlay/hosts.private.yaml
+*.local.yaml
+*.local.yml
+*.local.json
+*.local.toml
+*.local.conf
+config.local.*
+.gitconfig.local
+# Rendered by config/camilladsp/install.sh from *.example.* with the user's $HOME
+config/camilladsp/*.local.plist
 
 # Generic secret patterns
 .env

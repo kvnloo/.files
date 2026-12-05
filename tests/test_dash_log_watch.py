@@ -11,7 +11,8 @@ import unittest
 from unittest.mock import patch
 
 # Reserved example tailnet addresses (fixture overlay), also under plain `unittest`.
-os.environ.setdefault("DOTFILES_PRIVATE_DIR", str(Path(__file__).resolve().parents[1] / "tests/fixtures/private-overlay"))
+os.environ.setdefault("DOTFILES_LOCAL_ENV", str(Path(__file__).resolve().parents[1] / ".env.example"))
+os.environ.setdefault("DOTFILES_LOCAL_HOSTS", str(Path(__file__).resolve().parents[1] / "config/hosts.example.yaml"))
 SPEC = importlib.util.spec_from_file_location("dashwatch", Path(__file__).resolve().parents[1] / "scripts/dash-log-watch.py")
 assert SPEC is not None and SPEC.loader is not None
 w = importlib.util.module_from_spec(SPEC)
@@ -40,7 +41,7 @@ class GateTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     w.validate({**config, key: invalid})
             with tempfile.TemporaryDirectory() as empty, \
-                 patch.dict(os.environ, {"DOTFILES_PRIVATE_DIR": empty}):
+                 patch.dict(os.environ, {"DOTFILES_LOCAL_ENV": empty + "/.env.local"}):
                 os.environ.pop("S25_ADB_HOST", None)
                 with self.assertRaisesRegex(ValueError, "S25_ADB_HOST"):
                     w.validate(config)

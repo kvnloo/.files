@@ -15,7 +15,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 # Reserved example tailnet addresses (fixture overlay), also under plain `unittest`.
-os.environ.setdefault('DOTFILES_PRIVATE_DIR', str(ROOT / 'tests/fixtures/private-overlay'))
+os.environ.setdefault('DOTFILES_LOCAL_ENV', str(ROOT / '.env.example'))
+os.environ.setdefault('DOTFILES_LOCAL_HOSTS', str(ROOT / 'config/hosts.example.yaml'))
 spec = importlib.util.spec_from_file_location('service_watch', ROOT / 'scripts/service-watch.py')
 sw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sw)
@@ -729,9 +730,9 @@ class Contracts(unittest.TestCase):
         self.assertIsNone(sw.LOCAL_ROUTE_ERROR)
 
     def test_missing_private_key_disables_local_route_loudly(self):
-        with patch.object(sw, 'LOCAL_ROUTE_ERROR', 'missing private key(s) GROOT_TAILNET_IP'), \
+        with patch.object(sw, 'LOCAL_ROUTE_ERROR', 'missing private key(s) DESKTOP_TAILNET_IP'), \
              patch.object(sw.urllib.request, 'build_opener') as opener:
-            with self.assertRaisesRegex(sw.private_overlay.PrivateOverlayError, 'GROOT_TAILNET_IP'):
+            with self.assertRaisesRegex(sw.private_overlay.PrivateOverlayError, 'DESKTOP_TAILNET_IP'):
                 sw.post(sw.LOCAL_URL, {'raw': 'synthetic secret'})
             opener.assert_not_called()
 

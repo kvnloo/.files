@@ -7,7 +7,8 @@ import unittest
 from unittest.mock import patch
 
 # Reserved example tailnet addresses (fixture overlay), also under plain `unittest`.
-os.environ.setdefault('DOTFILES_PRIVATE_DIR', str(Path(__file__).resolve().parents[1] / 'tests/fixtures/private-overlay'))
+os.environ.setdefault('DOTFILES_LOCAL_ENV', str(Path(__file__).resolve().parents[1] / '.env.example'))
+os.environ.setdefault('DOTFILES_LOCAL_HOSTS', str(Path(__file__).resolve().parents[1] / 'config/hosts.example.yaml'))
 SPEC = importlib.util.spec_from_file_location('lease_controller', Path(__file__).resolve().parents[1] / 'scripts/artifact-lease-controller.py')
 c = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(c)
