@@ -52,7 +52,11 @@ fi
 
 # Get the directory where this .zshrc file is located
 # Uses zsh-native :A modifier to resolve symlinks (cross-platform, works on macOS and Linux)
-ZSHRC_DIR="${${:-$HOME/.zshrc}:A:h}"
+ZSHRC_DIR="${${:-${ZDOTDIR:-$HOME}/.zshrc}:A:h}"
+
+# Machine values (HOMEBREW_PREFIX, tailnet addresses, storage root) from the repo's
+# gitignored .env.local; never overrides what the environment already set.
+[[ -r "$ZSHRC_DIR/../../scripts/lib/local-env.sh" ]] && source "$ZSHRC_DIR/../../scripts/lib/local-env.sh"
 
 # Source modular configuration files in dependency order
 source "$ZSHRC_DIR/env.zsh"             # 1. Environment variables & PATH
@@ -77,14 +81,14 @@ source "$ZSHRC_DIR/functions.zsh"       # 6. Custom functions
 [ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"
 
 # kimi-code
-export PATH="/home/kvn/.kimi-code/bin:$PATH"
+export PATH="$HOME/.kimi-code/bin:$PATH"
 
 
 # bun completions
-[ -s "/home/kvn/.bun/_bun" ] && source "/home/kvn/.bun/_bun"
+[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
 # >>> Codex installer >>>
-export PATH="/home/kvn/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 # <<< Codex installer <<<
 
 # >>> grok installer >>>
@@ -92,12 +96,6 @@ export PATH="$HOME/.grok/bin:$PATH"
 fpath=(~/.grok/completions/zsh $fpath)
 autoload -Uz compinit && compinit -C
 # <<< grok installer <<<
-
-# Added by cua-driver-rs installer — see https://github.com/trycua/cua
-export PATH="/home/kvn/.local/bin:$PATH"
-
-# Added by cua-driver-rs installer — see https://github.com/trycua/cua
-export PATH="/home/kvn/.local/bin:$PATH"
 
 export PATH="$PATH:$HOME/.maestro/bin"
 

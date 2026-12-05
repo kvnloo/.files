@@ -1618,7 +1618,7 @@
   #     '*:*test*:*'  TEST
   #     '*'           DEFAULT)
   #
-  # If your current Google application credentials is "service_account deathray-testing x@y.com",
+  # If your current Google application credentials is "service_account deathray-testing user@example.com",
   # its class is TEST because it doesn't match the pattern '* *prod* *' but does match '* *test* *'.
   #
   # You can define different colors, icons and content expansions for different classes:
