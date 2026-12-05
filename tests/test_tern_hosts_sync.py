@@ -27,7 +27,7 @@ STATUS = {
     'Self': {'TailscaleIPs': [GROOT, 'fd7a::1']},
     'Peer': {
         'a': peer(GROOT, '0'),                        # this machine seen again: never listed
-        'b': peer(MBP, 'mbp'),
+        'b': peer(MBP, 'laptop'),
         'c': peer(S22, 'localhost-0'),                 # S22 Omarchy guest
         'd': peer(S25, 'omarchy-phone'),
         'e': peer(S22_APP, 'galaxy-s22', 'android'),
@@ -35,15 +35,16 @@ STATUS = {
         'g': peer('100.1.2.3', 'stranger'),            # online, but its key was never pinned
     },
 }
-NAMES = {S22: ('s22', 'root'), S25: ('s25', 'root')}
+NAMES = {S22: ('s22', 'root'), S25: ('s25', 'root'), MBP: ('laptop', 'user')}
 
 
 class RenderTests(unittest.TestCase):
     def test_lists_pinned_online_linux_peers_and_never_this_machine(self):
         trusted = {GROOT, MBP, S22, 'omarchy-phone'}
         body, lines, skipped = sync.render(STATUS, NAMES, trusted)
-        self.assertEqual(lines, [f'root@{S22}:8376\ts22',
-                                 f'kvn@{MBP}:8376\tmbp',
+        # Sorted by DNS name: laptop, localhost-0 (S22), omarchy-phone (S25).
+        self.assertEqual(lines, [f'user@{MBP}:8376\tlaptop',
+                                 f'root@{S22}:8376\ts22',
                                  f'root@{S25}:8376\ts25'])
         self.assertNotIn(GROOT, body.split('\n', 2)[2])
         self.assertTrue(any('stranger' in s for s in skipped))
@@ -51,18 +52,18 @@ class RenderTests(unittest.TestCase):
 
     def test_unpinned_peer_is_skipped_not_listed(self):
         _, lines, skipped = sync.render(STATUS, NAMES, {MBP})
-        self.assertEqual(lines, [f'kvn@{MBP}:8376\tmbp'])
+        self.assertEqual(lines, [f'user@{MBP}:8376\tlaptop'])
         self.assertEqual(len(skipped), 3)
 
 
 class PrivateOverlayNames(unittest.TestCase):
     def test_tracked_names_resolve_from_private_overlay(self):
-        with patch.dict(os.environ, {'DOTFILES_LOCAL_ENV': str(FIXTURE)}):
+        with patch.dict(os.environ, {'DOTFILES_LOCAL_ENV': str(FIXTURE), 'USER': 'user'}):
             named = sync.names(ROOT / 'config/tern/hosts.names')
-        self.assertEqual(named, {GROOT: ('groot', 'kvn'), MBP: ('mbp', 'kvn'),
+        self.assertEqual(named, {GROOT: ('desktop', 'user'), MBP: ('laptop', 'user'),
                                  S25: ('s25', 'root'), S22: ('s22', 'root')})
         _, lines, _ = sync.render(STATUS, named, {MBP, S22, S25})
-        self.assertEqual(lines, [f'root@{S22}:8376\ts22', f'kvn@{MBP}:8376\tmbp', f'root@{S25}:8376\ts25'])
+        self.assertEqual(lines, [f'user@{MBP}:8376\tlaptop', f'root@{S22}:8376\ts22', f'root@{S25}:8376\ts25'])
 
     def test_tracked_names_hold_no_literal_address(self):
         text = (ROOT / 'config/tern/hosts.names').read_text()
