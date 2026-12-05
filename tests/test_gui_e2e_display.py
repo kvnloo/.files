@@ -13,8 +13,8 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 CTRL = REPO / "scripts" / "gui-e2e-display.sh"
-KNOWN_XVFB = Path(
-    "/home/kvn/.hermes/kanban/boards/hermes-agent/workspaces/"
+KNOWN_XVFB = Path.home() / (
+    ".hermes/kanban/boards/hermes-agent/workspaces/"
     "t_6080dad3/xvfb-root/usr/bin/Xvfb"
 )
 

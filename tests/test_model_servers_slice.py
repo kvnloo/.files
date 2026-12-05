@@ -1,4 +1,4 @@
-"""2026-11-05 19:1x groot OOM: three llama units each had their own cap (5 + 3 + 8 GiB on a
+"""2026-11-05 19:1x desktop OOM: three llama units each had their own cap (5 + 3 + 8 GiB on a
 23 GiB host) and nothing bounded them together. They share one slice with one cap."""
 import configparser, unittest
 from pathlib import Path

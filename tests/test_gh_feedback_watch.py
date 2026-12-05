@@ -56,7 +56,7 @@ def test_free_pool_comes_from_the_live_checkout():
     """The side worktree it imported from kept a dead ClusterIP after the k3s rebuild."""
     text = SCRIPT.read_text()
     assert "z0int-vllm-sr-turbo" not in text
-    assert "/mnt/zer0models/z0-wt/z0int-sr-lanes/deploy/vllm-sr" in text
+    assert 'f"{STORAGE}/z0-wt/z0int-sr-lanes/deploy/vllm-sr"' in text
 
 
 def test_followups_skips_a_line_poll_is_still_appending(tmp_path, monkeypatch):

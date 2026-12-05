@@ -4,7 +4,7 @@
 # when one of its files changed. Never reboots. Run as root ON the node.
 #
 #   fleet-harden.sh worker --controller-ip IP --controller-key PUBKEY_FILE [opts]
-#   fleet-harden.sh server [--restart-k3s] [opts]          (groot; owner runs with sudo)
+#   fleet-harden.sh server [--restart-k3s] [opts]          (the desktop; owner runs with sudo)
 #   fleet-harden.sh plan worker|server [opts]              render into a temp dir, change nothing
 #
 # opts (written by `scripts/fleet enroll` from config/fleet/nodes.yaml):
@@ -19,7 +19,7 @@
 #   logind     laptops: lid close on AC does not suspend
 #   agentjob   unprivileged user for host jobs, capped user slice, no LAN/tailnet egress
 #   updates    daily `checkupdates -d` (download only) -> /var/lib/fleet/updates.json
-#   probe      /usr/local/bin/fleet-node-probe (read by `fleet health` on groot)
+#   probe      /usr/local/bin/fleet-node-probe (read by `fleet health` on the desktop)
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -80,7 +80,7 @@ step_sshd() {
   if [ "$MODE" = worker ]; then
     put sshd $authkeys 0644 <<'EOF'
 # fleet-harden: key-only OpenSSH. Port 2222 is opened by ufw on tailscale0 for
-# the controller (groot) only; Tailscale SSH owns tailnet :22 for interactive use.
+# the controller (the desktop) only; Tailscale SSH owns tailnet :22 for interactive use.
 Port 22
 Port 2222
 PasswordAuthentication no
@@ -108,7 +108,7 @@ EOF
     put sshd /etc/ssh/fleet_authorized_keys/$LANE_USER 0644 <<<"from=\"$CTRL_IP\",restrict $key fleet-controller"
   else
     # Server: only turn passwords off when the desktop user can still log in by key.
-    local u=${SUDO_USER:-kvn} home; home=$(getent passwd "$u" | cut -d: -f6 || true)
+    local u=${SUDO_USER:-$(id -un)} home; home=$(getent passwd "$u" | cut -d: -f6 || true)
     if [ -n "$ROOT" ] || [ -s "$home/.ssh/authorized_keys" ]; then
       put sshd /etc/ssh/sshd_config.d/50-fleet-server.conf 0644 <<'EOF'
 # fleet-harden (server): key-only OpenSSH; console login is unaffected.

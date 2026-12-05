@@ -361,7 +361,11 @@ def cmd_ack(repo, lesson):
 # A free fast model (vllm-sr router, free_pool.fanout) sorts each reply; recheck/answer become
 # hermes-upstream-01 state.json pending_followups, which planner.py turns into `followup` briefs.
 FU_SEEN = DIR / "followups-seen.json"
-FU_HUP = Path("/mnt/zer0models/workspace/zer0/data/operations/chatgpt-driver/hermes-upstream-01")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+
+STORAGE = private_overlay.get("ZER0_STORAGE_ROOT") or str(Path.home() / ".local/share/zer0")
+FU_HUP = Path(f"{STORAGE}/workspace/zer0/data/operations/chatgpt-driver/hermes-upstream-01")
 FU_UP, FU_SINCE = "NousResearch/hermes-agent", "2026-11-05"
 Q = """A maintainer or contributor replied on a GitHub thread where we (kvnloo) had left a review finding.
 Their reply:
@@ -381,7 +385,7 @@ def _gh(*a):
 def cmd_followups():
     # The live checkout (detached at origin/live): it reads VLLM_SR_URL / the stable NodePort. A side
     # worktree kept a ClusterIP the k3s rebuild retired, so every call hung in connect (11-15).
-    sys.path.insert(0, "/mnt/zer0models/z0-wt/z0int-sr-lanes/deploy/vllm-sr")
+    sys.path.insert(0, f"{STORAGE}/z0-wt/z0int-sr-lanes/deploy/vllm-sr")
     from free_pool import FAST, fanout
     seen = json.loads(FU_SEEN.read_text()) if FU_SEEN.exists() else {}
     rows = []

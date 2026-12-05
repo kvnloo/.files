@@ -1,10 +1,11 @@
 schema = 1
 
 # Stable logical host ids. Host-specific implementation layers should use these
-# names where practical; match_hostnames keeps older/live hostnames compatible.
+# names where practical. A machine matches its role by FLEET_<ROLE>_HOST in .env.local;
+# match_hostnames adds fixed aliases.
 
 [hosts.desktop]
-match_hostnames = ["0", "groot"]
+match_hostnames = ["0"]
 platform = "cachyos"
 package_groups = ["core", "nvidia", "desktop", "modal-keyboard", "audio", "dev", "apps", "shell", "fonts", "flatpak"]
 onboard_modules = ["core-links", "agent-skills", "agent-tools", "tailnet-ssh", "nix-home", "audio-evolution"]
@@ -28,7 +29,7 @@ classification = "scripts/agent_oom_policy.py"
 deployment = "scripts/apply-agent-oom"
 
 [hosts.desktop.storage]
-release_root = "/mnt/zer0models/releases"
+release_root = "${ZER0_STORAGE_ROOT}/releases"
 fleet_policy = "config/fleet/storage.toml"
 root_reserve_gib = 20
 root_admission_floor_gib = 15
@@ -41,14 +42,14 @@ autotier_superseded_source = "/workspace/zer0/portfolios/chief-of-staff/scripts/
 service = "z0int-policy.service"
 timer = "z0int-policy.timer"
 enabled = true
-source = "/home/kvn/.local/lib/z0int-policy/current"
+source = "~/.local/lib/z0int-policy/current"
 
 [hosts.desktop.model_identity]
 service = "z0int-model-identity.service"
 path = "z0int-model-identity.path"
 timer = "z0int-model-identity.timer"
 enabled = true
-source = "/home/kvn/.local/lib/z0int-policy/current"
+source = "~/.local/lib/z0int-policy/current"
 
 
 # Verified upstream release; per-user default explorer, no portal takeover.
@@ -65,16 +66,15 @@ default_folder_handler = "io.github.lgse.Strata.desktop"
 explorer_shortcuts = ["SUPER+E"]
 runtime_packages = ["bubblewrap", "ffmpeg", "ffmpegthumbnailer", "fontconfig", "gstreamer", "gst-libav", "gst-plugins-base", "gst-plugins-good", "gtk4", "gtksourceview5", "gvfs", "poppler-glib"]
 
-[hosts.mbp]
-match_hostnames = ["mbp"]
+[hosts.laptop]
 platform = "cachyos"
 package_groups = ["core", "desktop", "dev", "shell", "fonts"]
 onboard_modules = ["core-links", "agent-skills", "agent-tools", "tailnet-ssh", "nix-home"]
 system_services = ["tailscaled.service"]
 user_services = []
 user_timers = ["z0int-loop-tick.timer"]
-nix_profile = "mbp"
-hypr_host = "mbp"
+nix_profile = "laptop"
+hypr_host = "laptop"
 
 # Omalauncher runs Arch ARM in PRoot, without a systemd service manager.
 # Use the explicit logical id: the guest kernel hostname is "localhost".

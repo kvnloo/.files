@@ -4,8 +4,8 @@
   "pressure_threshold_basis": "explicit configuration, not measured calibration or a resource cap",
   "hourly_seconds": 3600,
   "nodes": {
-    "groot": {"transport": "local", "hostname": "groot", "user": "kvn", "pressure_path": "/mnt/zer0models"},
-    "mbp": {"transport": "ssh", "host": "mbp", "hostname": "mbp", "user": "kvn", "pressure_path": "/home/kvn"},
+    "desktop": {"transport": "local", "hostname": "${FLEET_DESKTOP_HOST}", "user": "${USER}", "pressure_path": "${ZER0_STORAGE_ROOT}"},
+    "laptop": {"transport": "ssh", "host": "${FLEET_LAPTOP_HOST}", "hostname": "${FLEET_LAPTOP_HOST}", "user": "${USER}", "pressure_path": "~"},
     "s22": {"transport": "adb", "serial": "RFCTA1RZAQY", "model": "SM-S906U1", "roots": ["/data/local/tmp/fleet-jobs", "/data/local/tmp/edge-probe-*"], "guest": {"transport": "ssh", "host": "s22", "hostname": "localhost", "user": "root", "pressure_path": "/root"}},
     "s25": {"transport": "adb", "serial": "R5CY93G2WNH", "model": "SM-S938U", "roots": ["/data/local/tmp/fleet-jobs", "/data/local/tmp/edge-probe-*"], "guest": {"transport": "ssh", "host": "root@${S25_TAILNET_IP}", "hostname": "localhost", "user": "root", "pressure_path": "/root"}}
   }

@@ -10,6 +10,9 @@ import sys
 from typing import Any
 import tomllib
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import private_overlay  # noqa: E402
+
 
 def load_toml(path: Path) -> dict[str, Any]:
     return tomllib.loads(path.read_text())
@@ -18,7 +21,8 @@ def load_toml(path: Path) -> dict[str, Any]:
 def resolve_host(fleet: dict[str, Any], hostname: str) -> tuple[str, dict[str, Any]]:
     matches = []
     for host_id, cfg in (fleet.get("hosts") or {}).items():
-        names = cfg.get("match_hostnames") or []
+        # Host ids are roles; FLEET_<ROLE>_HOST in .env.local names the machine.
+        names = (cfg.get("match_hostnames") or []) + [private_overlay.get(f"FLEET_{host_id.upper()}_HOST")]
         if hostname == host_id or hostname in names:
             matches.append((host_id, cfg))
     if len(matches) != 1:

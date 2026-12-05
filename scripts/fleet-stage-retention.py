@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Groot-controlled, expired-lease-only MBP stage retention. Default: report only."""
+"""Desktop-controlled, expired-lease-only laptop stage retention. Default: report only.
+
+The worker half runs on the laptop as $FLEET_JOB_USER; the payload names that user and the
+laptop's lease node (its host name), so the worker needs no local config."""
 import argparse
 import hashlib
 import importlib.util
@@ -16,7 +19,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGES = Path('/home/agentjob/.local/state/fleet/kueue')
+STAGES = '.local/state/fleet/kueue'  # under the job user's home
 
 
 def load_leases():
@@ -91,7 +94,7 @@ def digest(path):
     return rows
 
 
-def eligible(path, receipt, snapshot, leases, now, uid):
+def eligible(path, receipt, snapshot, leases, now, uid, node):
     if protected(snapshot, path.name, path):
         return 'live or referenced'
     if receipt.get('job_id') != path.name:
@@ -118,7 +121,7 @@ def eligible(path, receipt, snapshot, leases, now, uid):
     if lease_path.is_symlink():
         return 'symlink lease'
     lease = json.loads(lease_path.read_text())
-    reason = leases.validate(lease, path, 'mbp', now)
+    reason = leases.validate(lease, path, node, now)
     if reason or lease.get('kind') != 'spool':
         return reason or 'not spool'
     if lease.get('keep') or lease.get('pinned'):
@@ -172,9 +175,11 @@ def maintenance_ancestors(pid=None, proc_root=Path('/proc')):
     return seen
 
 
-def worker(payload, leases, apply=False, root=STAGES):
-    if Path.home() != Path('/home/agentjob') or os.getuid() == 0:
-        raise ValueError('requires unprivileged agentjob identity')
+def worker(payload, leases, apply=False, root=None):
+    user = payload['user']
+    if Path.home() != Path('/home') / user or os.getuid() == 0:
+        raise ValueError(f'requires unprivileged {user} identity')
+    root = root or Path.home() / STAGES
     references = []
     visibility_errors = []
     ancestors = maintenance_ancestors()
@@ -207,7 +212,7 @@ def worker(payload, leases, apply=False, root=STAGES):
             if visibility_errors or any(str(path) in ref for ref in references):
                 rows.append({'stage': str(path), 'action': 'keep', 'reason': 'local reference or visibility unknown'})
                 continue
-            reason = eligible(path, receipt, payload['snapshot'], leases, time.time(), os.getuid())
+            reason = eligible(path, receipt, payload['snapshot'], leases, time.time(), os.getuid(), payload['node'])
             token = identity(path, os.getuid()) if not reason else None
             row = {'stage': str(path), 'identity': token, 'reason': reason, 'action': 'keep' if reason else 'would-delete'}
             if apply and not reason:
@@ -252,9 +257,13 @@ def main():
     if args.automatic and args.apply_plan:
         parser.error('--automatic and --apply-plan are mutually exclusive')
     fleet = runpy.run_path(str(ROOT / 'scripts/fleet'))
-    node = fleet['registry']()[1]['mbp']
-    if node['ssh_user'] != 'agentjob':
-        raise ValueError('registry must use agentjob')
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import private_overlay
+    nodes = fleet['registry']()[1]
+    node = nodes[fleet['resolve'](nodes, 'laptop')]
+    user = private_overlay.require('FLEET_JOB_USER')
+    if node['ssh_user'] != user:
+        raise ValueError(f'registry must use {user}')
     ssh = fleet['ssh_cmd'](node)
     kube = ['kubectl', '--kubeconfig', str(Path.home() / '.kube/k3s.yaml')]
     def snapshot():
@@ -278,7 +287,8 @@ def main():
         receipts[file.stem] = receipt
     if args.apply_plan and not args.submissions_quiesced:
         parser.error('--apply-plan requires --submissions-quiesced')
-    payload = {'snapshot': snapshot(), 'receipts': receipts, 'apply': bool(args.apply_plan)}
+    payload = {'snapshot': snapshot(), 'receipts': receipts, 'apply': bool(args.apply_plan),
+               'user': user, 'node': node['name']}
     if args.apply_plan:
         plan = json.loads(args.apply_plan.read_text())
         if time.time() - plan['created_at'] > 300 or plan['created_at'] > time.time():

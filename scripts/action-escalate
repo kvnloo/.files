@@ -28,11 +28,15 @@ from datetime import datetime
 from pathlib import Path
 
 HOME = Path.home()
-OPS = Path(os.environ.get("OPS_ROOT", "/mnt/zer0models/workspace/zer0/data/operations"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+
+STORAGE = private_overlay.get("ZER0_STORAGE_ROOT") or str(Path.home() / ".local/share/zer0")
+OPS = Path(os.environ.get("OPS_ROOT", f"{STORAGE}/workspace/zer0/data/operations"))
 RECEIPTS = str(OPS / "storage-maintenance/runs/worktree-reap-*/receipts.jsonl")
 LANES = OPS / "lane-status"
 KANBAN = [str(HOME / ".hermes/kanban/boards/*/kanban.db"), str(HOME / ".hermes/kanban.db")]
-WT = re.compile(r"(/mnt/zer0models/worktrees/[^/\s\"';:]+)")
+WT = re.compile("(" + re.escape(STORAGE) + r"/worktrees/[^/\s\"';:]+)")
 PATHTOK = re.compile(r"(?:%h|~|/)[^\s\"';]*")
 IMPORT = re.compile(r"^\s*(?:from\s+([A-Za-z_]\w*)|import\s+([A-Za-z_]\w*))", re.M)
 SKIP = ("#", "Documentation=", "Description=")
