@@ -585,7 +585,7 @@ installed binary's 8192 MiB default per child. This is not the GPU KV context
 size; context 8192 and two parallel slots remain unchanged.
 
 These bounds are containment, not a reservation or model throughput claim.
-The existing `groot-admit` 6144 MiB available-RAM reserve, PSI and swap gates
+The existing `desktop-admit` 6144 MiB available-RAM reserve, PSI and swap gates
 remain unchanged for new jobs. No desktop slice or compositor is changed.
 After applying, inspect `systemctl --user show z0-farm-llama.service` for
 `MemoryHigh`, `MemoryMax`, `MemorySwapMax`, `MemoryCurrent`, `MemorySwapCurrent`
@@ -1241,4 +1241,4 @@ No user-unit desktop `ManagedOOMPreference=avoid` is installed: systemd ignores
 UID-owned preferences for root-ancestor swap victim selection. These workload
 limits reduce the failure mechanism, not a universal no-OOM guarantee; the
 privileged reservation/candidate-policy proposal is in the private operations
-`groot-oom/SYSTEM-OOMD.md`. Keep groot-admit's RAM reserve gate unchanged.
+`groot-oom/SYSTEM-OOMD.md`. Keep desktop-admit's RAM reserve gate unchanged.

@@ -58,7 +58,7 @@ def test_reads_pass_through_unlogged(run, args):
 
 def test_guard_is_installed_as_local_bin_tailscale():
     rows = {row['live']: row['source'] for row in
-            tomllib.loads((ROOT / 'config/host/groot.toml').read_text())['user']}
+            tomllib.loads((ROOT / 'config/host/desktop.example.toml').read_text())['user']}
     assert rows['~/.local/bin/tailscale'] == 'scripts/tailscale-guard'
     assert os.access(GUARD, os.X_OK)
 

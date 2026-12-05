@@ -14,7 +14,7 @@ Environment=DISPLAY=:0
 ExecCondition=/bin/sh -c '! /usr/bin/tmux has-session 2>/dev/null'
 ExecStart=/usr/bin/tmux new-session -d -s main
 
-ExecStop=/home/kvn/.tmux/plugins/tmux-resurrect/scripts/save.sh
+ExecStop=%h/.tmux/plugins/tmux-resurrect/scripts/save.sh
 ExecStop=/usr/bin/tmux kill-server
 KillMode=control-group
 

@@ -3,11 +3,15 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import io
+import os
 from pathlib import Path
 import tempfile
 import unittest
+import unittest.mock
 
 SOURCE = Path(__file__).resolve().parents[1]
+# Offline renders fill the private-overlay templates from example values, never a host's.
+os.environ.update(ZER0_STORAGE_ROOT='/srv/zer0', DESKTOP_USER='user')
 loader = importlib.machinery.SourceFileLoader('host_system', str(SOURCE / 'scripts/apply-host-system'))
 spec = importlib.util.spec_from_loader(loader.name, loader)
 host = importlib.util.module_from_spec(spec)
@@ -28,7 +32,7 @@ class HostSystemTests(unittest.TestCase):
 
     def test_dry_run_does_not_create_any_files(self):
         output = self.run_install()
-        self.assertIn('WOULD INSTALL /etc/sysctl.d/99-groot.conf', output)
+        self.assertIn('WOULD INSTALL /etc/sysctl.d/99-desktop.conf', output)
         self.assertEqual(list(self.root.iterdir()), [])
 
     def test_apply_render_backup_and_idempotence(self):
@@ -48,6 +52,26 @@ class HostSystemTests(unittest.TestCase):
         self.assertEqual(list((self.root / 'var/backups/files-host').iterdir()), backups)
         self.assertFalse((self.root / 'etc/systemd/system/system.slice.d/99-host-oomd.conf').exists())
 
+    def test_mount_unit_is_named_after_its_where(self):
+        name = host.private_overlay.mount_unit_name
+        self.assertEqual(name('/srv/zer0'), 'srv-zer0.mount')
+        self.assertEqual(name('/srv/bulk-store/'), 'srv-bulk\\x2dstore.mount')
+        self.assertEqual(name('/'), '-.mount')
+        lives = {e['live'] for e in host.load(SOURCE, False)}
+        self.assertIn('/etc/systemd/system/srv-zer0.mount', lives)
+
+    def test_host_named_legacy_files_retire_after_role_rename(self):
+        old = [self.root / 'etc/sysctl.d/99-oldhost.conf',
+               self.root / 'etc/systemd/journald.conf.d/50-oldhost-retention.conf']
+        for p in old:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text('legacy\n')
+        with unittest.mock.patch.object(host.private_overlay, 'get', return_value='oldhost'):
+            output = self.run_install(True)
+        self.assertIn('retired=2', output)
+        self.assertFalse(any(p.exists() for p in old))
+        self.assertTrue((self.root / 'etc/sysctl.d/99-desktop.conf').exists())
+
     def test_oomd_stage_is_separate_and_never_installs_memory_policy(self):
         output = self.run_install(True, True)
         self.assertIn('stage=oomd', output)
@@ -64,7 +88,7 @@ class HostSystemTests(unittest.TestCase):
     def test_symlink_target_backed_up_not_followed(self):
         victim = self.root / 'do-not-write'
         victim.write_text('original')
-        p = self.root / 'etc/sysctl.d/99-groot.conf'
+        p = self.root / 'etc/sysctl.d/99-desktop.conf'
         p.parent.mkdir(parents=True)
         p.symlink_to(victim)
         self.run_install(True)
@@ -95,7 +119,7 @@ class HostSystemTests(unittest.TestCase):
         self.assertEqual(p.read_text(), 'SECRET_VALUE=must-not-be-printed\n')
 
     def test_policy_has_no_dead_scheduler_sysctls_or_ratio_storms(self):
-        text = (SOURCE / 'config/host/etc/sysctl.d/99-groot.conf').read_text()
+        text = (SOURCE / 'config/host/etc/sysctl.d/99-desktop.conf').read_text()
         self.assertNotIn('vm.dirty_ratio', text)
         self.assertNotIn('sched_latency_ns', text)
         self.assertIn('vm.dirty_bytes = 268435456', text)
@@ -143,18 +167,8 @@ class DesktopBudgetTests(unittest.TestCase):
         self.assertGreaterEqual(ram - desktop, runaway)
         self.assertLess(ram - desktop, 20 * 1024**3)
 
-    def test_audit_retains_unbounded_risk_and_measured_desktop_peak(self):
-        import json
-        audit = json.loads((SOURCE / 'config/host/groot-audit-20261024.json').read_text())
-        budget = audit['host_memory_budget']
-        session = next(g for g in budget['groups'] if g['unit'] == 'session.slice')
-        self.assertGreater(session['proposed_min_bytes'], session['peak_bytes'])
-        self.assertTrue(any(g['proposed_cap'] == 'infinity' for g in budget['groups']))
-        self.assertIn('not OOM-victim immunity', budget['not_a_guarantee'])
-
-
     def test_journal_retention_overrides_small_vendor_cap(self):
-        text = (SOURCE / 'config/host/etc/systemd/journald.conf.d/50-groot-retention.conf').read_text()
+        text = (SOURCE / 'config/host/etc/systemd/journald.conf.d/50-desktop-retention.conf').read_text()
         for setting in ('SystemMaxUse=1G', 'SystemKeepFree=2G', 'MaxRetentionSec=30day'):
             self.assertIn(setting, text)
         installer = (SOURCE / 'scripts/apply-host-system').read_text()

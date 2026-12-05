@@ -18,8 +18,8 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ReadOnlyPaths=%h/.omp/agent
-ReadWritePaths=%h/.config/systemd/user /mnt/zer0models/workspace/zer0/data/operations/service-watch
-Environment=PATH=/home/kvn/.bun/bin:/home/kvn/.local/bin:/usr/local/bin:/usr/bin:/bin
+ReadWritePaths=%h/.config/systemd/user %h/.local/share/zer0/workspace/zer0/data/operations/service-watch
+Environment=PATH=%h/.bun/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 WorkingDirectory=%h
 # X2b 2026-11-07 (t_0c86492a): throttle at the old cap (MemoryHigh), hard stop at 1.5x.
 MemoryHigh=256M

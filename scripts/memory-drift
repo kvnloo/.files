@@ -29,7 +29,7 @@ import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_INTENT = ROOT / 'config/host/groot-memory-intent.toml'
+DEFAULT_INTENT = ROOT / 'config/host/desktop-memory-intent.toml'
 SIZE = re.compile(r'^(\d+(?:\.\d+)?)([KMGT]?)$')
 FACTOR = {'': 1, 'K': 1024, 'M': 1024 ** 2, 'G': 1024 ** 3, 'T': 1024 ** 4}
 

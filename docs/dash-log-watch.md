@@ -223,7 +223,7 @@ plus at least 50%, rounded up) and limits swap to 64 MiB so a regression cannot
 silently churn unbounded swap.
 Configured missing or near-expiry model scopes enqueue separate transient user
 services so evaluation survives completion of the timer's oneshot. Those
-workers use Kueue `bench` admission or the configured `groot-admit` CUDA lane;
+workers use Kueue `bench` admission or the configured `desktop-admit` CUDA lane;
 the timer itself does not perform inference. The policy-only pointer must target
 a content-stamped source release with its immutable Python runtime before
 activation. It does not repoint the shared shadow release or restart model/loop

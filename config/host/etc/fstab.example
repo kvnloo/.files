@@ -1,0 +1,12 @@
+# Template for /etc/fstab. scripts/apply-host-system installs the gitignored fstab.local
+# beside this file and refuses to run without it: disk UUIDs and mount points are host data.
+# The owner's copy lives in the private home repo under hosts/desktop/etc/.
+#
+# <file system>             <mount point>  <type>  <options>  <dump>  <pass>
+UUID=0000-0000                            /boot          vfat    defaults,umask=0077 0 2
+UUID=00000000-0000-0000-0000-000000000001 /              xfs     defaults,lazytime,noatime,attr2,inode64,logbsize=256k,noquota 0 1
+UUID=00000000-0000-0000-0000-000000000002 /workspace     xfs     defaults,lazytime,noatime,attr2,inode64,logbsize=256k,noquota 0 2
+tmpfs                                     /tmp           tmpfs   defaults,noatime,mode=1777 0 0
+
+# containerd's store on the bulk volume (storage.example.mount; $ZER0_STORAGE_ROOT).
+/srv/zer0/containerd /var/lib/containerd none bind,x-systemd.requires-mounts-for=/srv/zer0 0 0

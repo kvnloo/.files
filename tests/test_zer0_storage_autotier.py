@@ -89,14 +89,14 @@ def test_no_safe_candidate_is_visible_failure(monkeypatch, capsys):
     monkeypatch.setattr(autotier, "discover", lambda: [])
     monkeypatch.setattr(autotier, "discover_root_candidates", lambda: [])
     monkeypatch.setattr(autotier, "reclaim_root_junk", lambda _apply: 0)
-    monkeypatch.setattr(autotier, "top_space_users", lambda: [(9, Path("/home/kvn/zer0/oss"))])
+    monkeypatch.setattr(autotier, "top_space_users", lambda: [(9, Path("/home/user/zer0/oss"))])
     monkeypatch.setattr(autotier, "notify", lambda title, body: notes.append((title, body)))
     monkeypatch.setattr(autotier.sys, "argv", [str(SCRIPT), "--apply"])
     assert autotier.main() == 75
     output = capsys.readouterr().out
     assert "dispatcher must remain frozen" in output
     assert "root reserve still short" in output
-    assert notes and "/home/kvn/zer0/oss" in notes[0][1]
+    assert notes and "/home/user/zer0/oss" in notes[0][1]
 
 
 def test_workspace_ok_still_tiers_root_candidates(monkeypatch, capsys):
@@ -308,7 +308,7 @@ def test_mover_keeps_source_if_process_starts_during_copy(monkeypatch, tmp_path,
     assert (source / "a.txt").read_text() == "alpha"
 
 
-@pytest.mark.skipif(shutil.which("rsync") is None, reason="real mover integration requires rsync; exercised on MBP")
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="real mover integration requires rsync; exercised on the laptop")
 def test_mover_moves_dir_and_file_behind_symlinks(tmp_path, ledger):
     home = tmp_path / "home"
     work = home / "tmp" / "work"
@@ -361,7 +361,7 @@ def _root_harness(monkeypatch, free_gib, candidates, moved_ok=True):
     monkeypatch.setattr(autotier, "reclaim_root_junk", lambda _apply: 0)
     monkeypatch.setattr(autotier, "discover_root_candidates", lambda: candidates)
     monkeypatch.setattr(autotier, "_run_mover", run_mover)
-    monkeypatch.setattr(autotier, "top_space_users", lambda: [(1, Path("/home/kvn/x"))])
+    monkeypatch.setattr(autotier, "top_space_users", lambda: [(1, Path("/home/user/x"))])
     monkeypatch.setattr(autotier, "notify", lambda title, body: notes.append((title, body)))
     return calls, notes
 
@@ -405,7 +405,7 @@ def test_tier_root_short_notifies_top_space_users(monkeypatch, tmp_path, capsys)
     calls, notes = _root_harness(monkeypatch, 15, [])
     assert autotier.tier_root(apply=True) == 75
     assert "CRITICAL" in capsys.readouterr().out
-    assert len(notes) == 1 and "/home/kvn/x" in notes[0][1]
+    assert len(notes) == 1 and "/home/user/x" in notes[0][1]
 
 
 def test_top_space_users_lists_five_largest_second_level_dirs(monkeypatch, tmp_path):

@@ -4,12 +4,12 @@ After=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/mnt/zer0models/workspace/zer0/products/z0live
+WorkingDirectory=%h/.local/share/zer0/workspace/zer0/products/z0live
 Environment=HERMES_HOME=/workspace/hermes-home/profiles/clean
-Environment=TERMINAL_CWD=/mnt/zer0models/workspace/zer0/products/z0live
-Environment=Z0LIVE_DATA=/mnt/zer0models/workspace/zer0/data/z0live
-Environment=TMPDIR=/home/kvn/.hermes/profiles/clean/cache/scratch
-ExecStart=/usr/bin/python3 /mnt/zer0models/workspace/zer0/products/z0live/desktop/hermes_host.py
+Environment=TERMINAL_CWD=%h/.local/share/zer0/workspace/zer0/products/z0live
+Environment=Z0LIVE_DATA=%h/.local/share/zer0/workspace/zer0/data/z0live
+Environment=TMPDIR=%h/.hermes/profiles/clean/cache/scratch
+ExecStart=/usr/bin/python3 %h/.local/share/zer0/workspace/zer0/products/z0live/desktop/hermes_host.py
 Restart=on-failure
 RestartSec=5
 UMask=0077

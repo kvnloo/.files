@@ -20,22 +20,27 @@ import stat
 import subprocess
 import shlex
 import time
+import sys
 
-ROOTS = ['/mnt/zer0models/z0-wt', '/mnt/zer0models/worktrees', '/mnt/zer0models/hermes-wt', '/home/kvn/tmp', '/home/kvn/workspace', '/mnt/zer0models/github']
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+STORAGE = private_overlay.storage_root()
+
+ROOTS = [str(STORAGE / 'z0-wt'), str(STORAGE / 'worktrees'), str(STORAGE / 'hermes-wt'), str(Path.home() / 'tmp'), str(Path.home() / 'workspace'), str(STORAGE / 'github')]
 DEFAULT_ROOTS = ROOTS
-OUTPUT = Path('/mnt/zer0models/workspace/zer0/data/operations/worktree-reaper')
-ARCHIVE = Path('/mnt/zer0models/wt-archive')
+OUTPUT = STORAGE / 'workspace/zer0/data/operations/worktree-reaper'
+ARCHIVE = STORAGE / 'wt-archive'
 DAY = 86400
 SKIP_DISCOVERY = {'.git', 'node_modules', '.venv', 'venv', '__pycache__', '.cache', '.gradle', '.build', 'target', '.next', '.pnpm-store'}
 OUTPUT_CONTAINERS = {'runs', 'artifacts', 'cache', '.cache', 'test-output', 'test-outputs', 'test-results', 'wiring', '_check', 'bytes_N', 'bytes_R', 'tmp'}
-PATH_PATTERN = re.compile(r'(?:/mnt/zer0models|/home/kvn|/workspace)(?:/[^\s\x00\"\'`;<>|(){}\[\],:=]*)?')
+PATH_PATTERN = re.compile(r'(?:' + '|'.join(re.escape(str(p)) for p in (STORAGE, Path.home())) + r'|/workspace)(?:/[^\s\x00\"\'`;<>|(){}\[\],:=]*)?')
 HOOK_REFERENCES = {}
 BASE_BUNDLES = {}
 # The deployment owner keeps both sides of the active backend stack until its
 # normal PR merge/cutover; transient process activity is not ownership evidence.
 ACTIVE_GUARD_SOURCES = {
-    '/mnt/zer0models/z0-wt/bend-ops-laws': 'active-guard-stack:PR192-stack-ancestor',
-    '/mnt/zer0models/z0-wt/bend-policy-laws': 'active-guard-stack:PR212-deployed-backend',
+    str(STORAGE / 'z0-wt/bend-ops-laws'): 'active-guard-stack:PR192-stack-ancestor',
+    str(STORAGE / 'z0-wt/bend-policy-laws'): 'active-guard-stack:PR212-deployed-backend',
 }
 
 
@@ -231,7 +236,7 @@ def references(out=None):
             refs[os.path.realpath(path.removesuffix(' (deleted)'))].add(reason)
     def paths(data, reason):
         for token in ('${HOME}', '$HOME', '%h', '~'):
-            data = data.replace(token, '/home/kvn')
+            data = data.replace(token, str(Path.home()))
         for m in PATH_PATTERN.finditer(data):
             add(m.group(0).rstrip('\\'), reason)
     for target, reasons in HOOK_REFERENCES.items():
@@ -265,7 +270,7 @@ def references(out=None):
         except (OSError, ProcessLookupError):
             pass
     # Unit files include inactive units and drop-ins, not merely running services.
-    for root in ['/etc/systemd/system', '/etc/systemd/user', '/usr/lib/systemd/system', '/usr/lib/systemd/user', '/run/systemd/system', '/run/systemd/user', '/home/kvn/.config/systemd/user']:
+    for root in ['/etc/systemd/system', '/etc/systemd/user', '/usr/lib/systemd/system', '/usr/lib/systemd/user', '/run/systemd/system', '/run/systemd/user', str(Path.home() / '.config/systemd/user')]:
         for base, dirs, files in os.walk(root, followlinks=False):
             for filename in files:
                 p = Path(base) / filename
@@ -275,7 +280,7 @@ def references(out=None):
                 except OSError:
                     pass
     # Only config files and symlinks: do not scrape private chat histories.
-    for root in ['/home/kvn/.omp', '/home/kvn/.claude', '/home/kvn/.codex', '/home/kvn/.hermes']:
+    for root in [str(Path.home() / '.omp'), str(Path.home() / '.claude'), str(Path.home() / '.codex'), str(Path.home() / '.hermes')]:
         for base, dirs, files in os.walk(root, followlinks=False):
             if '.git' in dirs or '.git' in files:
                 dirs[:] = []
@@ -324,7 +329,7 @@ def references(out=None):
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         errors.append('tern pane inventory: ' + str(e))
     try:
-        kubeconfig = Path('/home/kvn/.kube/k3s.yaml')
+        kubeconfig = Path.home() / '.kube/k3s.yaml'
         kube_args = ['--kubeconfig', str(kubeconfig)] if kubeconfig.is_file() else []
         p = command(['kubectl', *kube_args, 'get', 'pods,pv', '-A', '-o', 'json', '--request-timeout=10s'], timeout=20, check=False)
         if p.returncode == 0:
