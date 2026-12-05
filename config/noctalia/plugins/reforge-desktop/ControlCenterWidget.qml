@@ -12,7 +12,7 @@ NIconButtonHot {
 
   icon: updateState === "running" ? "loader-2" : (updateState === "success" ? "circle-check" : "sparkles")
   hot: updateState === "running"
-  tooltipText: updateState === "running" ? "Reforge Groot · updates running" : "Reforge Groot · update everything"
+  tooltipText: updateState === "running" ? "Reforge Desktop · updates running" : "Reforge Desktop · update everything"
 
   onClicked: pluginApi?.togglePanel(screen, root)
 }

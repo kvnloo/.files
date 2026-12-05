@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -u
 
-state_dir=${XDG_RUNTIME_DIR:-/tmp}/reforge-groot
+state_dir=${XDG_RUNTIME_DIR:-/tmp}/reforge-desktop
 log_file=$state_dir/update.log
 mkdir -p "$state_dir"
 rm -f "$state_dir"/*.status "$log_file"
@@ -103,7 +103,7 @@ lane_node() {
 for lane in system flatpak firmware rust python node; do status "$lane" queued; done
 
 if command -v sudo >/dev/null 2>&1; then
-  printf 'Reforge Groot needs authorization before parallel updates begin.\n'
+  printf 'Reforge Desktop needs authorization before parallel updates begin.\n'
   sudo -v || { status system failed; status firmware skipped; printf 'failed\n' >"$state_dir/overall.status"; exit 1; }
 fi
 
@@ -119,7 +119,7 @@ for pid in "${pids[@]}"; do
 done
 
 printf '%s\n' "$([[ $result -eq 0 ]] && echo success || echo failed)" >"$state_dir/overall.status"
-log reforge "$([[ $result -eq 0 ]] && echo 'Groot has been reforged.' || echo 'Reforge finished with failures. Expand logs for details.')"
+log reforge "$([[ $result -eq 0 ]] && echo 'The desktop has been reforged.' || echo 'Reforge finished with failures. Expand logs for details.')"
 printf '\nUpdates finished. Press Enter to close this terminal.\n'
 read -r _
 exit "$result"
