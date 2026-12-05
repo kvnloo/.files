@@ -8,7 +8,7 @@ behind Git's back can invalidate gitdir links.
 / is a 132 GB volume. A 40 GB floor cannot be held once /usr, /opt, containerd,
 and home bulk are on it. The root policy acts when free space drops below
 20 GB: it deletes crash dumps and two regenerable caches, then moves IDLE bulk
-(ROOT_TIER_GLOBS, largest first) to /mnt/zer0models/home-offload/kvn/
+(ROOT_TIER_GLOBS, largest first) to $ZER0_STORAGE_ROOT/home-offload/<user>/
 offload-YYYY-MM-DD/<path under ~> and leaves a symlink at the original path.
 The mover copies, verifies checksums, file count and bytes, and only then
 removes the source; nothing is deleted outright. Idle means nothing inside was
@@ -32,9 +32,13 @@ import sys
 import time
 import tomllib
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+STORAGE = private_overlay.storage_root()
+
 ROOT = Path("/workspace/zer0")
-HOME = Path("/home/kvn")
-ROOT_OFFLOAD = Path("/mnt/zer0models/home-offload/kvn")
+HOME = Path.home()
+ROOT_OFFLOAD = STORAGE / 'home-offload' / HOME.name
 RESERVE_GIB = 30
 ROOT_RESERVE_GIB = 20
 RESERVE_INODE_RATIO = 0.05
@@ -80,7 +84,7 @@ if POLICY_PATH.exists():
 # Regenerable-junk prune. Runs before the move phase when / is under its
 # reserve, and once per day regardless. Deletes only things a tool rebuilds.
 PRUNE_STAMP = HOME / ".local" / "state" / "zer0-storage-autotier" / "last-prune"
-PRUNE_FORBIDDEN = (Path("/mnt/zer0models"),)  # resolved paths under these are never pruned
+PRUNE_FORBIDDEN = (STORAGE,)  # resolved paths under these are never pruned
 PRUNE_PROJECT_ROOTS = (HOME, Path("/workspace"))  # hidden top-level dirs of HOME are tool state, skipped
 PRUNE_IDLE_DAYS = 7
 PKG = ("package.json",)

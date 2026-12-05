@@ -30,7 +30,7 @@ class SiblingClosureTests(unittest.TestCase):
             self.assertEqual(installer.sibling_imports(src, {'scripts/unit.service'}), {'scripts/unit.service'})
 
     def test_live_manifest_closure_contains_agent_oom_policy(self):
-        manifest = tomllib.loads((ROOT / 'config/host/groot.toml').read_text())
+        manifest = tomllib.loads((ROOT / 'config/host/desktop.example.toml').read_text())
         sources = {row['source'] for row in manifest['user'] if 'source' in row and not row.get('secret')}
         self.assertIn('scripts/agent_oom_policy.py', installer.sibling_imports(ROOT, sources))
 
@@ -51,7 +51,7 @@ class UserLayerTests(unittest.TestCase):
         self.control = self.home / '.config/systemd/user.control/session.slice.d/50-CPUWeight.conf'
         self.control.parent.mkdir(parents=True)
         self.control.write_text('[Slice]\nCPUWeight=1000\n')
-        manifest = self.source / 'config/host/groot.toml'
+        manifest = self.source / 'config/host/desktop.example.toml'
         manifest.parent.mkdir(parents=True)
         h = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
         manifest.write_text('user_control_cleanup = [{live="~/.config/systemd/user.control/session.slice.d/50-CPUWeight.conf", sha256=' + json.dumps(h(self.control)) + '}]\n'
@@ -106,7 +106,7 @@ class UserLayerTests(unittest.TestCase):
     @patch.object(installer.subprocess, 'run')
     def test_mask_remains_dev_null_and_second_apply_is_safe(self, run):
         run.return_value = self.response
-        manifest = self.source / 'config/host/groot.toml'
+        manifest = self.source / 'config/host/desktop.example.toml'
         (self.source / 'mask').write_text('')
         with manifest.open('a') as f:
             f.write('[[user]]\nlive="~/.config/systemd/user/dunst.service"\nsource="mask"\nowner="scripts/apply-agent-oom"\nmask=true\n')
@@ -138,7 +138,7 @@ class UserLayerTests(unittest.TestCase):
         obsolete = self.home / '.config/systemd/user/obsolete.service'
         obsolete.write_text('retired declaration')
         digest = hashlib.sha256(obsolete.read_bytes()).hexdigest()
-        manifest = self.source / 'config/host/groot.toml'
+        manifest = self.source / 'config/host/desktop.example.toml'
         manifest.write_text('user_retired_files=[{live=\"~/.config/systemd/user/obsolete.service\",sha256=' +
                             json.dumps(digest) + '}]' + chr(10) + manifest.read_text())
         self.assertEqual(installer.install_user_layer(self.source, self.home, True), 0)

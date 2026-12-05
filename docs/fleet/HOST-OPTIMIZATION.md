@@ -30,7 +30,7 @@ systemctl --user status host-optimizer.path
 journalctl --user -u host-optimizer.service -n 10
 ```
 
-The narrow installer touches only its three owned links; it does not reapply unrelated host policy or restart shared gateways. Installer receipts preserve prior targets. `config/host/groot.toml` declares the links and complete closure. The source `.path` uses the current groot bulk-spool location; storage moves must update it with `config/fleet/storage.toml`.
+The narrow installer touches only its three owned links; it does not reapply unrelated host policy or restart shared gateways. Installer receipts preserve prior targets. `config/host/desktop.example.toml` declares the links and complete closure. The source `.path` uses the current desktop bulk-spool location; storage moves must update it with `config/fleet/storage.toml`.
 
 Private outputs live under the established SFT-SVLM activity telemetry root, in `host-optimizer/`, not Git. `latest.json` carries freshness/coverage, `history.json` contains bounded numeric observations, `experiments.json` is a ranked proposal queue, `cpu-experiment.json` retains the most recent fixed experiment, and `fleet-steward/` holds the reused evidence products. Require the canonical bulk mount before writing. Missing sources remain explicitly unavailable.
 

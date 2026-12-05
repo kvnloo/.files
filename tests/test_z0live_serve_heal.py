@@ -21,7 +21,7 @@ def test_broker_reapplies_route_on_start_without_failing():
 
 def test_check_timer_is_declared_and_enabled():
     rows = {row['live']: row['source'] for row in
-            tomllib.loads((ROOT / 'config/host/groot.toml').read_text())['user']}
+            tomllib.loads((ROOT / 'config/host/desktop.example.toml').read_text())['user']}
     base = '~/.config/systemd/user/'
     assert rows[base + 'z0live-serve-check.service'] == 'config/systemd/user/z0live-serve-check.service'
     assert rows[base + 'z0live-serve-check.timer'] == 'config/systemd/user/z0live-serve-check.timer'

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""groot-admit: one admission check before any agent job starts on the desktop.
+"""desktop-admit: one admission check before any agent job starts on the desktop.
 
 Exit 0 when the desktop has headroom, 75 (EX_TEMPFAIL, the fleet's "no room")
 otherwise, with the reason on stderr. --wait SECS retries every 15s.
 
-Use it in front of every groot-local job an agent starts: GPU benchmarks,
+Use it in front of every desktop-local job an agent starts: GPU benchmarks,
 model servers, builds that only have a toolchain here, indexers:
-    groot-admit --need-mb 3000 -- python bench.py
+    desktop-admit --need-mb 3000 -- python bench.py
 A GPU check alone is not enough: on 2026-10-23 a GPU guard admitted a 2.6G
 benchmark 18s after the desktop started swapping.
 """
@@ -64,9 +64,9 @@ def main(argv: list[str] | None = None) -> int:
         if reason is None:
             break
         if time.monotonic() >= deadline:
-            print(f"groot-admit: held: {reason}", file=sys.stderr)
+            print(f"desktop-admit: held: {reason}", file=sys.stderr)
             return 75
-        print(f"groot-admit: waiting: {reason}", file=sys.stderr)
+        print(f"desktop-admit: waiting: {reason}", file=sys.stderr)
         time.sleep(15)
     if cmd:
         os.execvp(cmd[0], cmd)

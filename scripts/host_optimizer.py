@@ -24,12 +24,16 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+STORAGE = private_overlay.storage_root()
+
 SCHEMA = 'z0.host-optimization.v1'
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
 CGROUP = Path('/sys/fs/cgroup')
-DEFAULT_STATE = Path('/mnt/zer0models/sft-svlm/data/telemetry/activity/host-optimizer')
-DEFAULT_AV = Path('/mnt/zer0models/sft-svlm/data/agentsview/sessions.db')
+DEFAULT_STATE = STORAGE / 'sft-svlm/data/telemetry/activity/host-optimizer'
+DEFAULT_AV = STORAGE / 'sft-svlm/data/agentsview/sessions.db'
 SERVICE_UNITS = ('fleet-health.service', 'z0int-policy.service',
                  'agent-telemetry-refresh.service', 'z0-ghcache.service')
 
@@ -78,7 +82,7 @@ def sample_host():
     errors = []
     memory = fields(Path('/proc/meminfo'))
     disks = {}
-    for name, path in (('root', '/'), ('bulk', '/mnt/zer0models')):
+    for name, path in (('root', '/'), ('bulk', str(STORAGE))):
         usage = shutil.disk_usage(path)
         disks[name] = {'total_bytes': usage.total, 'free_bytes': usage.free}
     sample = {'ts': time.time(), 'monotonic': time.monotonic(),
@@ -278,7 +282,7 @@ def tick(state, fleet_state, av, repair=False, experiments=False):
         print('HOST_OPTIMIZER_PAUSED')
         return 0
     # Do not silently write private telemetry to root when the data disk is absent.
-    if not os.path.ismount('/mnt/zer0models'):
+    if not os.path.ismount(STORAGE):
         raise RuntimeError('canonical data mount unavailable')
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
     state.chmod(0o700)

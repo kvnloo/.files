@@ -19,7 +19,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import private_overlay  # noqa: E402
 
 OBSOLETE = ('50-cursor.conf', '99-custom.conf', '99-performance-tuning.conf',
-            '99-z-memory-latency.conf', '99-zz-desktop-memory.conf')
+            '99-z-memory-latency.conf')
+
+
+def obsolete():
+    """Retired files, relative to /etc. Before role names, the desktop's own files were
+    named after its host name; those names come from the local config, never this file."""
+    retired = [f'sysctl.d/{n}' for n in OBSOLETE]
+    host = private_overlay.get('FLEET_DESKTOP_HOST')
+    if host:
+        retired += [f'sysctl.d/99-zz-{host}-memory.conf', f'sysctl.d/99-{host}.conf',
+                    f'systemd/journald.conf.d/50-{host}-retention.conf']
+    return retired
 SCHEDULERS = ('60-io-scheduler.rules', '60-ioscheduler.rules')
 AUDIT_DIRS = ('etc/sysctl.d', 'etc/udev/rules.d', 'etc/systemd', 'etc/modprobe.d',
               'etc/security/limits.d', 'etc/kernel', 'etc/default', 'boot')
@@ -110,7 +121,7 @@ def install(source, root, apply=False, oomd=False):
     source = source.resolve(strict=True)
     root = root.resolve(strict=True)
     entries = load(source, oomd, real=root == Path('/'))
-    if root == Path('/') and socket.gethostname() != private_overlay.require('FLEET_DESKTOP_HOST')['FLEET_DESKTOP_HOST']:
+    if root == Path('/') and socket.gethostname() != private_overlay.require('FLEET_DESKTOP_HOST'):
         raise ValueError('real-root deployment is desktop-only (FLEET_DESKTOP_HOST)')
     if root == Path('/') and apply and os.geteuid() != 0:
         raise PermissionError('--apply on real root requires sudo')
@@ -119,7 +130,10 @@ def install(source, root, apply=False, oomd=False):
         target = root / e['live'].lstrip('/')
         if not target.parent.resolve().is_relative_to(root):
             raise ValueError(f'destination parent escapes root: {target}')
-    removals = [] if oomd else [root / 'etc/sysctl.d' / n for n in OBSOLETE] + [root / 'etc/udev/rules.d' / n for n in SCHEDULERS]
+    managed = {root / e['live'].lstrip('/') for e in entries}
+    removals = [] if oomd else [root / 'etc' / n for n in obsolete()] + [root / 'etc/udev/rules.d' / n for n in SCHEDULERS]
+    # A host literally named after its role keeps its files: never retire a managed path.
+    removals = [p for p in removals if p not in managed]
     for p in removals:
         if not p.parent.resolve().is_relative_to(root):
             raise ValueError(f'removal parent escapes root: {p}')

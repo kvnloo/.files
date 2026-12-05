@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import unittest.mock
 
 SOURCE = Path(__file__).resolve().parents[1]
 # Offline renders fill the private-overlay templates from example values, never a host's.
@@ -50,6 +51,18 @@ class HostSystemTests(unittest.TestCase):
         self.assertIn('changed=0 retired=0', output)
         self.assertEqual(list((self.root / 'var/backups/files-host').iterdir()), backups)
         self.assertFalse((self.root / 'etc/systemd/system/system.slice.d/99-host-oomd.conf').exists())
+
+    def test_host_named_legacy_files_retire_after_role_rename(self):
+        old = [self.root / 'etc/sysctl.d/99-oldhost.conf',
+               self.root / 'etc/systemd/journald.conf.d/50-oldhost-retention.conf']
+        for p in old:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text('legacy\n')
+        with unittest.mock.patch.object(host.private_overlay, 'get', return_value='oldhost'):
+            output = self.run_install(True)
+        self.assertIn('retired=2', output)
+        self.assertFalse(any(p.exists() for p in old))
+        self.assertTrue((self.root / 'etc/sysctl.d/99-desktop.conf').exists())
 
     def test_oomd_stage_is_separate_and_never_installs_memory_policy(self):
         output = self.run_install(True, True)

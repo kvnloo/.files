@@ -1,4 +1,4 @@
-# Groot root-system activation handoff
+# The desktop root-system activation handoff
 
 ## Status and provenance
 
@@ -8,9 +8,9 @@ Correction: PR94 supersedes the rejected zram ram/8 and overcommit0 choices
 from PR86. Corrected tested source is **db111c5**: zram unchanged, overcommit1.
 Use the corrected PR94 merge, not the original7e61208 tree, for root activation.
 
-Managed sources: `config/host/etc/`, `config/host/groot.toml`; installer: `scripts/apply-host-system`. Detailed inventory/assignment chains: `config/host/groot-audit-20261024.json`; corrected exercised receipt: `config/host/groot-preserved-policy-test-receipt.json` (older `groot-system-test-receipt.json` is historical).
+Managed sources: `config/host/etc/`, `config/host/desktop.example.toml`; installer: `scripts/apply-host-system`. Detailed inventory/assignment chains: the desktop audit (private home `hosts/desktop/evidence/`); corrected exercised receipt: `private home `hosts/desktop/evidence/desktop-preserved-policy-test-receipt.json`` (older `the desktop-system-test-receipt.json` is historical).
 
-`pacman -Qkk` ran outside the harness, streamed to `/tmp/groot-system-pacman-qkk.log`, completed in349.85s, exit1 (alterations and permission gaps, not clean). Backup metadata from `pacman -Qii` identified42 modified/missing/unreadable entries. Nine readable `.pacnew` files remain; no `.pacsave` in readable directories. Root-only paths, generated Limine config under `/boot`, and credential/environment contents remain explicitly UNKNOWN until the sudo audit. Account databases, credentials, resolver/mirror generated state and firewall policy were not copied blindly into dotfiles.
+`pacman -Qkk` ran outside the harness, streamed to `/tmp/desktop-system-pacman-qkk.log`, completed in349.85s, exit1 (alterations and permission gaps, not clean). Backup metadata from `pacman -Qii` identified42 modified/missing/unreadable entries. Nine readable `.pacnew` files remain; no `.pacsave` in readable directories. Root-only paths, generated Limine config under `/boot`, and credential/environment contents remain explicitly UNKNOWN until the sudo audit. Account databases, credentials, resolver/mirror generated state and firewall policy were not copied blindly into dotfiles.
 
 ## Deviation table
 
@@ -74,7 +74,7 @@ Rule adopted in manifest `[budget]`: physical RAM minus effective session.slice 
 Run these yourself from the intended merged checkout. Preserve each printed backup path; oomd and system stages create separate receipts. Do not paste audit output into public services.
 
 ```sh
-cd /mnt/zer0models/worktrees/files-live
+cd $ZER0_STORAGE_ROOT/worktrees/files-live
 sudo scripts/apply-host-system --audit
 sudo scripts/apply-host-system --oomd --apply
 sudo scripts/apply-host-system --apply
@@ -174,7 +174,7 @@ Only after checkpointing workloads and approving the k3s restart:
 ```sh
 sudo scripts/setup-k3s.sh server
 sudo systemctl is-active k3s.service
-KUBECONFIG="$HOME/.kube/k3s.yaml" kubectl get node groot -o jsonpath='{.status.capacity.memory}{" capacity; "}{.status.allocatable.memory}{" allocatable\n"}'
+KUBECONFIG="$HOME/.kube/k3s.yaml" kubectl get node "$FLEET_DESKTOP_HOST" -o jsonpath='{.status.capacity.memory}{" capacity; "}{.status.allocatable.memory}{" allocatable\n"}'
 sudo systemctl show kubepods.slice -p MemoryMax
 ```
 
@@ -212,7 +212,7 @@ Expected restored service active and prior Allocatable. If setup installed/upgra
 
 ## Exercised verification
 
-Corrected immutable **db111c5** snapshot, S25 job **20261024-232659-264b**: `Ran 11 tests in1.402s`, `OK`, `command_exit=0`. Covers fake-root render/diff/idempotence/backups, dry-run no writes, separate oomd stage, symlink refusal, secret-safe audit, earlyoom regex, root reclaim/ranking fixtures, retained ram/ram2 zram capacity, overcommit1, budget disclosure and journal settings. Fleet envelope returned false `guest_restarted/76`; KueuePriority owns that lifecycle defect. No overall fleet-success claim. Three own queued MBP duplicates were explicitly deleted; no MBP test pass is claimed. Spool: `/home/kvn/.local/state/fleet/runs/20261024-232659-264b-omarchy-phone.log`. Earlier da69660 receipt remains historical, not proof of the corrected values.
+Corrected immutable **db111c5** snapshot, S25 job **20261024-232659-264b**: `Ran 11 tests in1.402s`, `OK`, `command_exit=0`. Covers fake-root render/diff/idempotence/backups, dry-run no writes, separate oomd stage, symlink refusal, secret-safe audit, earlyoom regex, root reclaim/ranking fixtures, retained ram/ram2 zram capacity, overcommit1, budget disclosure and journal settings. Fleet envelope returned false `guest_restarted/76`; KueuePriority owns that lifecycle defect. No overall fleet-success claim. Three own queued the laptop duplicates were explicitly deleted; no the laptop test pass is claimed. Spool: `$HOME/.local/state/fleet/runs/20261024-232659-264b-omarchy-phone.log`. Earlier da69660 receipt remains historical, not proof of the corrected values.
 
 ## Nine .pacnew decisions (readable diff review)
 

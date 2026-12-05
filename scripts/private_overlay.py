@@ -128,6 +128,13 @@ def get(key: str, default: str | None = None) -> str | None:
     return values().get(key) or default
 
 
+def storage_root() -> Path:
+    """The bulk-storage root (ZER0_STORAGE_ROOT), resolved through the ~/.local/share/zer0
+    link install-host-storage.sh makes, so mount checks and path comparisons see the real
+    mount point."""
+    return Path(get("ZER0_STORAGE_ROOT") or "~/.local/share/zer0").expanduser().resolve()
+
+
 def _missing(keys) -> PrivateOverlayError:
     return PrivateOverlayError(
         f"missing local key(s) {', '.join(sorted(keys))} in {env_file()}; "

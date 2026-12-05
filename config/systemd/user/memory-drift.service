@@ -1,5 +1,5 @@
 [Unit]
-Description=Memory drift law: live memory policy must equal config/host/groot-memory-intent.toml
+Description=Memory drift law: live memory policy must equal config/host/desktop-memory-intent.toml
 Documentation=https://github.com/kvnloo/.files/blob/master/scripts/memory-drift
 
 [Service]

@@ -12,10 +12,10 @@ spec.loader.exec_module(retention)
 
 class ReleaseRetentionTests(unittest.TestCase):
     def test_references_match_tree_not_text_prefix(self):
-        source = Path('/home/kvn/.local/lib/test/' + 'a' * 40)
+        source = Path('/home/user/.local/lib/test/' + 'a' * 40)
         self.assertTrue(retention.referenced(source, [str(source / 'python')]))
         self.assertFalse(retention.referenced(source, [str(source) + 'b/python']))
-        self.assertTrue(retention.referenced(source, ['hostPath:/home/kvn']))
+        self.assertTrue(retention.referenced(source, ['hostPath:/home/user']))
         self.assertFalse(retention.referenced(source, ['hostPath:/workspace']))
 
     def test_plan_preserves_current_previous_and_live_releases(self):

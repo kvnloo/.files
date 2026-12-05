@@ -21,7 +21,7 @@ import private_overlay  # noqa: E402
 
 SCHEMA = 'host-drift.v1'
 # Resolved, because stamped installs are compared by their resolved link targets.
-STORAGE_ROOT = Path(private_overlay.get('ZER0_STORAGE_ROOT') or Path.home() / '.local/share/zer0').resolve()
+STORAGE_ROOT = private_overlay.storage_root()
 PHYSICAL_RELEASE_ROOT = STORAGE_ROOT / 'releases/files-live'
 DEPLOYMENT_RELEASE_ROOT = STORAGE_ROOT / 'releases'
 PROPERTIES = {'MemoryMin', 'MemoryLow', 'MemoryHigh', 'MemoryMax', 'MemorySwapMax', 'CPUWeight', 'IOWeight',
