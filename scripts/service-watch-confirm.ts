@@ -1,8 +1,12 @@
 #!/usr/bin/env bun
 /** One tool-free Luna confirmation through the installed SDK; credentials stay in memory. */
 import { Database } from 'bun:sqlite';
-import { completeSimple } from '/home/kvn/.bun/install/global/node_modules/@oh-my-pi/pi-ai/src/index.ts';
-import { buildModel } from '/home/kvn/.bun/install/global/node_modules/@oh-my-pi/pi-catalog/src/build.ts';
+import { homedir } from 'node:os';
+
+// The installed SDK lives in the user's global bun tree.
+const SDK = `${homedir()}/.bun/install/global/node_modules/@oh-my-pi`;
+const { completeSimple } = await import(`${SDK}/pi-ai/src/index.ts`);
+const { buildModel } = await import(`${SDK}/pi-catalog/src/build.ts`);
 
 const strings: Record<string, true> = {
   failed: true, restart_loop: true, journal_error_rate: true, journal_gap: true, stale_file: true,
@@ -45,7 +49,7 @@ try {
     throw new Error('finite_projection_required');
   }
   // Read the existing store, never instantiate AuthStorage (which migrates/refreshes/writes).
-  const db = new Database('/home/kvn/.omp/agent/agent.db', { readonly: true, create: false });
+  const db = new Database(`${homedir()}/.omp/agent/agent.db`, { readonly: true, create: false });
   const rows = db.query("SELECT data FROM auth_credentials WHERE provider='openai-codex' AND credential_type='oauth' AND disabled_cause IS NULL ORDER BY updated_at DESC").all() as { data: string }[];
   db.close();
   const credential = rows.map(row => JSON.parse(row.data)).find(value =>

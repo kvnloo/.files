@@ -86,6 +86,33 @@ def entry_bytes(repo: Path, entry: dict, data: bytes | None = None, real: bool =
     return data
 
 
+def mount_unit_name(where: str) -> str:
+    """systemd-escape --path --suffix=mount, which a mount unit's file name must equal."""
+    path = where.strip("/")
+    if not path:
+        return "-.mount"
+    out = []
+    for i, ch in enumerate(path):
+        if ch == "/":
+            out.append("-")
+        elif ch.isascii() and (ch.isalnum() or ch in ":_") or (ch == "." and i):
+            out.append(ch)
+        else:
+            out.extend(f"\\x{b:02x}" for b in ch.encode())
+    return "".join(out) + ".mount"
+
+
+def entry_live(entry: dict, data: bytes) -> str:
+    """Live path of a manifest entry. live_name = "mount-where" names a mount unit after the
+    Where= in its deployed bytes, so the host's storage root stays in its .local copy."""
+    if entry.get("live_name") != "mount-where":
+        return entry["live"]
+    where = re.search(rb"^Where=(\S+)", data, re.M)
+    if not where:
+        raise PrivateOverlayError(f"{entry['source']}: mount unit has no Where=")
+    return str(Path(entry["live"]).parent / mount_unit_name(where.group(1).decode()))
+
+
 def parse_env(text: str, source: str = ".env.local") -> dict:
     """KEY=VALUE lines; blank lines and # comments allowed. Legacy files may also use
     `export ` prefixes and matching quotes, so both are accepted."""

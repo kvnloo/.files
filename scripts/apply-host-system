@@ -104,14 +104,15 @@ def load(source, oomd, real=False):
     entries = [e for e in manifest.get('system', []) if (e.get('stage') == 'oomd') == oomd]
     seen = set()
     for e in entries:
-        live = Path(e['live'])
         src = private_overlay.entry_source(source, e, real).resolve(strict=True)
+        e['payload'] = private_overlay.entry_bytes(source, e, real=real)
+        e['live'] = private_overlay.entry_live(e, e['payload'])
+        live = Path(e['live'])
         if (not live.is_absolute() or '..' in live.parts or not str(live).startswith('/etc/')
                 or not src.is_relative_to(source / 'config/host/etc')
                 or e['scope'] != 'system' or e['install'] != 'copy' or live in seen):
             raise ValueError(f'invalid system entry: {e["live"]}')
         seen.add(live)
-        e['payload'] = private_overlay.entry_bytes(source, e, real=real)
     if not entries:
         raise ValueError('no managed system entries')
     return entries

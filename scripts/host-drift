@@ -126,6 +126,7 @@ def audit(root, home, runtime, lease_root, pacnew_roots, run=command, cgroup_roo
                 except private_overlay.PrivateOverlayError as exc:
                     problem('missing_private_key', live, str(exc))
                     continue
+            live = Path(private_overlay.entry_live(entry, data))
             if entry.get('secret') == 'private-exception':
                 if not live.exists():
                     problem('missing_private_file', live, 'private source unavailable; no credential bytes read')

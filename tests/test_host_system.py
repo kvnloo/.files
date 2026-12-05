@@ -52,6 +52,14 @@ class HostSystemTests(unittest.TestCase):
         self.assertEqual(list((self.root / 'var/backups/files-host').iterdir()), backups)
         self.assertFalse((self.root / 'etc/systemd/system/system.slice.d/99-host-oomd.conf').exists())
 
+    def test_mount_unit_is_named_after_its_where(self):
+        name = host.private_overlay.mount_unit_name
+        self.assertEqual(name('/srv/zer0'), 'srv-zer0.mount')
+        self.assertEqual(name('/mnt/bulk-store/'), 'mnt-bulk\\x2dstore.mount')
+        self.assertEqual(name('/'), '-.mount')
+        lives = {e['live'] for e in host.load(SOURCE, False)}
+        self.assertIn('/etc/systemd/system/srv-zer0.mount', lives)
+
     def test_host_named_legacy_files_retire_after_role_rename(self):
         old = [self.root / 'etc/sysctl.d/99-oldhost.conf',
                self.root / 'etc/systemd/journald.conf.d/50-oldhost-retention.conf']

@@ -3819,7 +3819,9 @@ owner = "scripts/apply-host-system"
 reason = "Preserve observed host configuration; docs/fleet/DESKTOP-ADMISSION.md system-layer audit"
 
 [[system]]
+# The live file is named after Where= in the deployed .local copy (systemd needs that).
 live = "/etc/systemd/system/srv-zer0.mount"
+live_name = "mount-where"
 source = "config/host/etc/systemd/system/storage.example.mount"
 local = "required"
 scope = "system"
