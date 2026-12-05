@@ -29,11 +29,11 @@ def test_absent_phone_exits_zero_and_logs():
 
 
 def test_other_device_is_not_tunneled():
-    p, calls = run("10.0.0.9:5555\\tdevice\\n", serial="OTHER")
+    p, calls = run("192.0.2.9:5555\\tdevice\\n", serial="OTHER")
     assert p.returncode == 0 and "reverse" not in calls
 
 
 def test_present_phone_gets_both_ports():
-    p, calls = run("10.0.0.2:5555\\tdevice\\n", serial="WANT")
-    assert p.returncode == 0 and p.stdout.strip() == "ok 10.0.0.2:5555"
+    p, calls = run("192.0.2.2:5555\\tdevice\\n", serial="WANT")
+    assert p.returncode == 0 and p.stdout.strip() == "ok 192.0.2.2:5555"
     assert "reverse tcp:47100 tcp:47100" in calls and "reverse tcp:47105 tcp:47105" in calls

@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # loc NAME [MORE...]: locate files/dirs whose basename contains every NAME, across /home, /workspace
-# (system plocate db) and /mnt/zer0models (directory index; the system db prunes /mnt), in ~0.1 s.
-# Rebuild the /mnt index: loc --refresh   (idle IO priority, ~minutes)
+# (system plocate db) and $ZER0_STORAGE_ROOT (directory index; the system db prunes /mnt), in ~0.1 s.
+# Rebuild the storage index: loc --refresh   (idle IO priority, ~minutes)
 set -euo pipefail
 export LC_ALL=C
+# shellcheck source=lib/local-env.sh
+. "$(dirname "$(readlink -f "$0")")/lib/local-env.sh"
+storage=${ZER0_STORAGE_ROOT:-$HOME/.local/share/zer0}
+ctx=${HOME#/}; ctx=${ctx//\//_}_.ctx  # the home mirror, e.g. home_user_.ctx
 idx=${LOC_INDEX:-$HOME/.cache/plocate/zer0models-dirs.txt}
 if [ "${1:-}" = "--refresh" ]; then
   mkdir -p "$(dirname "$idx")"
   nice -n 19 ionice -c3 fd -H -t d --max-depth 6 -E .git -E node_modules -E .venv -E venv \
-    -E __pycache__ -E .cache -E target -E .gradle -E home_kvn_.ctx -E tmp -E '*.egg-info' \
-    . /mnt/zer0models > "$idx.new" 2>/dev/null || true
+    -E __pycache__ -E .cache -E target -E .gradle -E "$ctx" -E tmp -E '*.egg-info' \
+    . "$storage" > "$idx.new" 2>/dev/null || true
   mv "$idx.new" "$idx"
   exit 0
 fi

@@ -1,8 +1,9 @@
 """action-escalate: reap-receipt join -> restore command; unclaimed routed action -> one push per key."""
-import importlib.machinery, importlib.util, json, sqlite3, tempfile, unittest
+import importlib.machinery, importlib.util, json, os, sqlite3, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+os.environ["ZER0_STORAGE_ROOT"] = "/srv/bulk"  # worktree paths are matched under it
 loader = importlib.machinery.SourceFileLoader("ae", str(ROOT / "scripts/action-escalate"))
 ae = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
 loader.exec_module(ae)
@@ -14,7 +15,7 @@ T0 = 1_800_000_000  # synthetic epoch
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        self.wt = "/mnt/zer0models/worktrees/demo-acp"
+        self.wt = "/srv/bulk/worktrees/demo-acp"
         app = self.tmp / "app"; app.mkdir()
         (app / "feed.py").write_text("import helper\nhelper.go()\n")
         (app / "helper.py").write_text(f"TERM = '{self.wt}/Term.ts'\n")
@@ -22,7 +23,7 @@ class Base(unittest.TestCase):
             "feed.service": f"[Unit]\nRequires=srv.service\n[Service]\nExecStart=/usr/bin/python3 {app}/feed.py --pass\n",
             "srv.service": "[Service]\nExecStart=/usr/bin/true\n",
             "plain.service": "[Service]\nExecStart=/usr/bin/false\n",
-            "direct.service": "[Service]\nWorkingDirectory=/mnt/zer0models/worktrees/gone-no-receipt\nExecStart=/usr/bin/true\n",
+            "direct.service": "[Service]\nWorkingDirectory=/srv/bulk/worktrees/gone-no-receipt\nExecStart=/usr/bin/true\n",
         }
         rc = self.tmp / "runs/worktree-reap-1/receipts.jsonl"; rc.parent.mkdir(parents=True)
         rows = [{"ts": "2027-01-15T02:00:00+00:00", "repo": "demo", "commondir": "/r/demo/.git", "branch": "feat/acp",
@@ -62,7 +63,7 @@ class Join(Base):
 
     def test_missing_without_receipt_is_named(self):
         f = ae.fix_for_unit("direct.service", self.receipts, cat=self.cat, exists=lambda p: False)
-        self.assertEqual((f["fix"], f["missing"]), (None, ["/mnt/zer0models/worktrees/gone-no-receipt"]))
+        self.assertEqual((f["fix"], f["missing"]), (None, ["/srv/bulk/worktrees/gone-no-receipt"]))
 
 
 class Escalate(Base):

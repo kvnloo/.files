@@ -94,7 +94,7 @@ class PreemptionLifecycleTests(unittest.TestCase):
                 self.manifests.append(json.loads(kwargs['input']))
                 return SimpleNamespace(stdout='')
             elif 'id -u' in argv[-1]:
-                return SimpleNamespace(stdout='/home/agentjob\n1001\n1001\n')
+                return SimpleNamespace(stdout='/home/user\n1001\n1001\n')
             elif '-p ActiveState -p ExecMainStatus' in argv[-1]:
                 return SimpleNamespace(stdout='ActiveState=active\nExecMainStatus=0\n')
             else:

@@ -33,7 +33,7 @@ IMG = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 VID = {".mp4", ".webm", ".mov", ".mkv"}
 MAX_S = 30
 PRIVATE = [
-    r"/home/[a-z_][\w-]*", r"/mnt/zer0models", r"/workspace/hermes-home",
+    r"/home/[a-z_][\w-]*", r"/mnt/[\w.-]+", r"/workspace/hermes-home",
     r"\b100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b",
     r"\b[\w.-]+\.ts\.net\b", r"\b192\.168\.\d{1,3}\.\d{1,3}\b",
 ]

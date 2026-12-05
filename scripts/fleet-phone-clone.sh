@@ -2,7 +2,7 @@
 # Copy the S25's Omalauncher guest setup (Tern remote start helpers and the
 # key-only sshd policy) onto another phone's guest, install the runit supervisor
 # (fleet-phone-keepalive.sh) that keeps tailscaled, sshd and `tern remote serve`
-# running from Omalauncher's PulseAudio session, then install the polite fleet lane there. Run on groot once the new
+# running from Omalauncher's PulseAudio session, then install the polite fleet lane there. Run on the desktop once the new
 # phone's guest answers ssh:
 #
 #   scripts/fleet-phone-clone.sh root@<s25-guest-tailnet-ip> root@<new-guest-tailnet-ip> [--port 8022] [--model SM-S906U1]

@@ -2,7 +2,7 @@
 
 One Kueue Job = one Boat sandbox. ClusterQueue `boat` (config/k3s/kueue/boat.yaml)
 meters the extended resource z0.dev/boat; each admitted pod is a tiny relay on
-groot that runs `boat run` (create, run, delete). No pending work = no sandboxes.
+the desktop that runs `boat run` (create, run, delete). No pending work = no sandboxes.
 
 Budget: the quota is the plan-included VM time from `boat --json limits`
 (creditBalanceSeconds), never dollars. It is 0 whenever a start could bill:
@@ -10,6 +10,8 @@ wallet balance > 0, keepGoing on, or a nonzero next-start price. `fleet health`
 (every 2 min) resyncs it, so queued work stops being admitted once hours run out.
 """
 import json
+
+import private_overlay
 import os
 import shlex
 import subprocess
@@ -19,12 +21,12 @@ import uuid
 
 NAMESPACE = "fleet-boat"
 QUEUE = "boat"
-NODE = "groot"
+NODE = private_overlay.get("FLEET_DESKTOP_HOST")  # the desktop's k8s node name
 RESOURCE = "z0.dev/boat"
 MAX_SLOTS = 4             # concurrent sandboxes; provider allows 100, our relays stay small
 SLOT_SECONDS = 3600       # included VM time reserved per admitted sandbox
 BOAT = os.path.expanduser("~/.local/bin/boat")
-IMAGE = "python:3.13.13-slim-trixie"  # already on groot (phone lease pods); has CA certs
+IMAGE = "python:3.13.13-slim-trixie"  # already on the desktop (phone lease pods); has CA certs
 
 
 def slots(limits):
@@ -46,7 +48,7 @@ def kubectl(*args, stdin=None):
 
 
 def sync(limits, run=kubectl):
-    """Advertise relay capacity on groot and set the queue quota from the budget."""
+    """Advertise relay capacity on the desktop and set the queue quota from the budget."""
     capacity = json.loads(run("get", "node", NODE, "-o", "jsonpath={.status.capacity}") or "{}")
     if capacity.get(RESOURCE) != str(MAX_SLOTS):
         op = "replace" if RESOURCE in capacity else "add"

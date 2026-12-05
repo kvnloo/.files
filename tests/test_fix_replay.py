@@ -100,7 +100,7 @@ class FixReplayCost(unittest.TestCase):
 
 class FixReplayAtomicState(unittest.TestCase):
     def test_enospc_mid_write_keeps_the_previous_state_and_board(self):
-        # 2026-11-16 17:12: /mnt/zer0models hit ENOSPC. Path.write_text truncates first, so a failed write left
+        # 2026-11-16 17:12: the bulk disk hit ENOSPC. Path.write_text truncates first, so a failed write left
         # fix-state.json empty/partial and the next hourly run's json.loads would crash every tape silently.
         with tempfile.TemporaryDirectory() as tmp:
             ops = Path(tmp) / "ops"

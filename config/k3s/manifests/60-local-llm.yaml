@@ -99,5 +99,5 @@ spec:
       volumes:
         - name: models
           hostPath:
-            path: /mnt/zer0models/z0-farm/models
+            path: ${ZER0_STORAGE_ROOT}/z0-farm/models
             type: Directory
