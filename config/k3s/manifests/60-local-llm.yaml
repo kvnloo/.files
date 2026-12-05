@@ -1,7 +1,7 @@
 # local-llm/qwen3-5-4b: the mesh-healer's $0 HolmesGPT model (127.0.0.1:11540, hostNetwork).
 #
 # Root cause of 135 restarts / exit 137 (2026-11-11, t_370ed03d): HOST memory pressure, not the
-# pod limit (lastState reason was Error, never OOMKilled). groot ran with swap full; earlyoom
+# pod limit (lastState reason was Error, never OOMKilled). the desktop ran with swap full; earlyoom
 # (-m 5) and the kernel's global OOM killer each picked llama-server first, because a Burstable
 # pod with a 1Gi request gets oom_score_adj 958 (oom_score ~1340, the highest on the host).
 # 24 h before the fix: 44 earlyoom SIGTERM->SIGKILL of this server and 18 kernel OOM kills of
@@ -16,7 +16,7 @@
 #    peak 1.94 GiB: ~0.6 GiB CUDA shmem + read() page cache + per-slot context checkpoints,
 #    which Qwen3.5's recurrent layers keep in host RAM; capped at 4 per slot here).
 #  - Liveness tolerates a slow host: 5 s timeout, 6 failures (2 min) before a kill.
-# Apply: KUBECONFIG=$HOME/.kube/k3s.yaml kubectl apply -f config/k3s/manifests/60-local-llm.yaml
+# Apply: scripts/private-overlay render config/k3s/manifests/60-local-llm.yaml | kubectl apply -f -
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -48,7 +48,7 @@ spec:
       dnsPolicy: ClusterFirstWithHostNet
       runtimeClassName: nvidia
       nodeSelector:
-        kubernetes.io/hostname: groot
+        kubernetes.io/hostname: "${FLEET_DESKTOP_HOST}"
       tolerations:
         - key: z0.dev/host
           operator: Equal

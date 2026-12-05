@@ -341,7 +341,7 @@ def cmd_health(args):
         s = state.setdefault(name, {"bad": 0, "good": 0, "paused": False})
         if n["id"] == "laptop":
             try:
-                reconcile_queue_health(kc, unhealthy=bool(bad))
+                reconcile_queue_health(kc, name, unhealthy=bool(bad))
             except Exception as exc:
                 bad.append(f"Kueue admission guard: {exc}")
         if bad:
@@ -370,7 +370,7 @@ def cmd_health(args):
         elif not bad and s["good"] >= strikes and s.get("paused"):
             if mode == "cordon" and kn and kn["unschedulable"] and kn["cordoned_by"] == "fleet-health":
                 try:
-                    ready = n["id"] != "laptop" or recovery_ready(kc)
+                    ready = n["id"] != "laptop" or recovery_ready(kc, name)
                 except Exception as exc:
                     ready = False
                     bad.append(f"Kubernetes recovery gate: {exc}")
@@ -388,7 +388,7 @@ def cmd_health(args):
         if n["id"] == "laptop":
             try:
                 # Re-read the API after cordon/owned uncordon; stale taints keep Hold.
-                queue_policy = reconcile_queue_health(kc, unhealthy=bool(bad))
+                queue_policy = reconcile_queue_health(kc, name, unhealthy=bool(bad))
             except Exception as exc:
                 bad.append(f"Kueue admission guard: {exc}")
                 queue_policy = {"error": str(exc)}
