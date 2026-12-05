@@ -63,7 +63,7 @@ def test_outside_allowlist_and_root_itself_are_kept(tmp_path):
 
 def test_forged_identity_and_nan_are_kept(tmp_path):
     _, path, lease = artifact(tmp_path)
-    assert leases.validate({**lease, 'node': 'groot'}, path, 's22', time.time())
+    assert leases.validate({**lease, 'node': 'desktop'}, path, 's22', time.time())
     assert leases.validate({**lease, 'ttl': float('nan')}, path, 's22', time.time())
     assert leases.validate({**lease, 'ttl': True}, path, 's22', time.time())
     assert leases.validate({**lease, 'keep_receipts': ['../secret']}, path, 's22', time.time())
@@ -183,11 +183,12 @@ def test_approved_worktree_lease_scopes_identity_and_rejects_forgery(tmp_path):
     (root / 'private').write_text('ignored but valuable')
     reaper = leases.backend()
     before = reaper.inspect(str(root), [str(tmp_path)], {}, time.time())
-    with patch.object(leases, 'APPROVALS', tmp_path / 'approval-receipts'):
+    with patch.object(leases, 'APPROVALS', tmp_path / 'approval-receipts'), \
+         patch.dict(leases.os.environ, {'FLEET_DESKTOP_HOST': 'desktop'}):
         lease = leases.enroll_approved_worktree(
             root, 'test-owner', 'explicit test approval', reaper)
         assert lease['action'] == 'archive-then-remove'
-        assert leases.validate(lease, root, 'groot', time.time()) is None
+        assert leases.validate(lease, root, 'desktop', time.time()) is None
         assert leases.worktree_lease_allows(root, reaper, time.time())
         after = reaper.inspect(str(root), [str(tmp_path)], {}, time.time())
         assert after['dirty_count'] == before['dirty_count']
