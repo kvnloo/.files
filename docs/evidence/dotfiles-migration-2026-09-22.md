@@ -6,7 +6,7 @@ Applied from live `dev` at `0e41356`, which contains `761a9c9`. The working tree
 
 A home scan with `./iac links scan` matched the 2026-09-21 receipt: 67 links, the same raw targets, 0 dangling, 0 missing, 0 type changes. Scanning `/etc` added permission errors on root-owned directories and no additional `.files` links. The home-only rescan after the moves was again 67 links and 0 scan errors.
 
-`stage.py` was dry-run and not applied. It fails closed on the pre-existing `.gitconfig` → `gitconfig` mapping (`Path.lstrip("./")` strips the leading dot). Three other raw targets differ from the absolute stage path only by spelling (`/home/kvn/workspace/.files` is `/workspace/.files`; `nvibrant.service` in `default.target.wants` points at the unit symlink). Applying that plan would retarget live links, including a systemd wants link, so cutover was not run.
+`stage.py` was dry-run and not applied. It fails closed on the pre-existing `.gitconfig` → `gitconfig` mapping (`Path.lstrip("./")` strips the leading dot). Three other raw targets differ from the absolute stage path only by spelling (`~/workspace/.files` is `/workspace/.files`; `nvibrant.service` in `default.target.wants` points at the unit symlink). Applying that plan would retarget live links, including a systemd wants link, so cutover was not run.
 
 ## Path moves
 

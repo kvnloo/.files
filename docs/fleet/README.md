@@ -5,14 +5,14 @@ That contract adds durable Stop, event-driven launcher-owned supervision and
 leased job recovery. It does not claim Kubernetes membership or always-on Android.
 Historical phone verification below is not evidence of current reachability.
 
-groot (the desktop) is the controller and the k3s server. Other devices and
+The desktop is the controller and the k3s server. Other devices and
 Avrea take work through these lanes:
 
 | Lane | For | How | Isolation |
 | --- | --- | --- | --- |
 | **k3s** (`factory`, `lanes`, `z0` queues) | container workloads, with restricted admission for untrusted namespaces | oss-factory `factory submit`, or a Job with `kueue.x-k8s.io/queue-name` | namespace-specific Pod Security and network policy (docs/k3s/ONBOARDING.md) |
-| **MBP Kueue** (`fleet-mbp` namespace, `lanes` queue) | default trusted local/private builds | `scripts/fleet-build --node mbp --mem 2G -- <cmd>` | non-root pod, shared admission budget, read-only host toolchains, writable agentjob HOME/cache |
-| **host** | explicit MBP host escape and phone work | `scripts/fleet-build --node mbp-host -- <cmd>` or phone routing | MBP host work must retain a Kueue reservation for its full lifetime; phones retain polite-run |
+| **the laptop Kueue** (`fleet-mbp` namespace, `lanes` queue) | default trusted local/private builds | `scripts/fleet-build --node laptop --mem 2G -- <cmd>` | non-root pod, shared admission budget, read-only host toolchains, writable agentjob HOME/cache |
+| **host** | explicit the laptop host escape and phone work | `scripts/fleet-build --node mbp-host -- <cmd>` or phone routing | The laptop host work must retain a Kueue reservation for its full lifetime; phones retain polite-run |
 | **Avrea** (public exact-head CI) | public-source heavy installs, full suites, compiler gates, factory verification | `scripts/fleet-build --node avrea -- <cmd>` | ephemeral runner, public checkout only, no workflow secrets or persisted checkout credentials |
 
 The registry is `config/fleet/nodes.yaml`. Everything here is idempotent:
@@ -74,17 +74,17 @@ there; do not move running jobs into the borrowing benchmark queue.
 
 For `--class test` with no explicit node or `--node auto`, direct `pytest`,
 `python3 -m pytest`, and `python3 -m unittest` jobs may overflow to the existing
-phone Python guest lane when MBP's owned CPU/memory quota cannot fit the request.
+phone Python guest lane when the laptop's owned CPU/memory quota cannot fit the request.
 This happens before submission, not after replaying a timed-out job. Shell
-commands, builds, Bend proofs, explicit MBP choices, and explicit memory requests
-above 1GiB stay on MBP. An unspecified 3GiB default remains part of the MBP quota
+commands, builds, Bend proofs, explicit the laptop choices, and explicit memory requests
+above 1GiB stay on the laptop. An unspecified 3GiB default remains part of the laptop quota
 check but is not a measured phone requirement or a phone resource cap (O10).
 Phone selection reuses authenticated guest health and exact source-size disk
 admission. Both phone nodes expose the `test` class. The durable receipt records
-the placement reason, observed free MBP quota, and selected phone; no phone caps
+the placement reason, observed free the laptop quota, and selected phone; no phone caps
 are applied. Exit 137 is retained with a SIGKILL reason, not silently retried or
 asserted to prove OOM without guest evidence. Request explicit memory above
-1GiB to keep a memory-heavy suite on MBP.
+1GiB to keep a memory-heavy suite on the laptop.
 
 `--wait 600` returns 75 if initial admission has not happened in ten minutes;
 `--timeout` controls runtime, not that wait. Use `--wait -1` for indefinite
@@ -93,7 +93,7 @@ delete that queued Job. Explicitly cancel your own Job before moving its work.
 
 Observer interruption (SIGINT, SIGTERM or SIGHUP) detaches without cancelling
 the Job or removing its stage. Resume observation with `fleet-build --attach JOB`;
-this never submits or replays the command. Use `fleet kill mbp JOB` for explicit
+this never submits or replays the command. Use `fleet kill laptop JOB` for explicit
 cancellation. Automatic cleanup requires confirmed completion.
 Before terminal cleanup, the durable job JSON receipt atomically records the
 final Job, Workload, and Pod snapshots under `terminal`, including container
@@ -102,7 +102,7 @@ fails. A real container OOM is terminal, not a Kueue eviction: use its measured
 memory footprint to size the caller's next request; do not blindly retry 137.
 
 
-For Bend proofs, `fleet-build --node mbp --bend-tools ...` stages only
+For Bend proofs, `fleet-build --node laptop --bend-tools ...` stages only
 `~/.bend/{bin,bend2,bendtt}` in a private job HOME and sets `BEND` and `PATH`.
 The local `~/.bend/check.json` is never transported.
 
@@ -110,8 +110,8 @@ The local `~/.bend/check.json` is never transported.
 
 | Device | Role | State |
 | --- | --- | --- |
-| groot (i9-10900KF, 24 GB, RTX 3080 Ti) | k3s server, GPU, controller | online; health report-only; server hardening waits on the owner's sudo |
-| mbp (i7-4870HQ 4C/8T, 16 GB, CachyOS) | k3s worker; default Kueue build lane | existing HOME/cache workload qualified; see [MBP Kueue](#mbp-kueue-local-builds) |
+| desktop (i9-10900KF, 24 GB, RTX 3080 Ti) | k3s server, GPU, controller | online; health report-only; server hardening waits on the owner's sudo |
+| The laptop (i7-4870HQ 4C/8T, 16 GB, CachyOS) | k3s worker; default Kueue build lane | existing HOME/cache workload qualified; see [the laptop Kueue](#the-laptop-kueue-local-builds) |
 | omarchy-phone (S25 Ultra, Arch ARM in Omalauncher) | polite worker, host lane only | polite lane installed and verified; k3s cannot run there |
 | galaxy-s22plus, alias `s22` (spare S22+, Arch ARM in Omalauncher, guest node `localhost-0`) | polite worker, host lane only | ssh on 8022; explicit light/worker profiles below |
 | cursor, cos | unknown Linux devices | offline; identify, then [add a Linux worker](#adding-a-linux-worker) |
@@ -123,8 +123,8 @@ Full facts: `zer0/data/operations/fleet/inventory-20261020.json`.
 
 ### Default routing (every agent)
 
-Builds and test suites do **not** run on groot. Use `scripts/fleet-build`
-(`~/.local/bin/fleet-build` on groot); the short version for agents is
+Builds and test suites do **not** run on the desktop. Use `scripts/fleet-build`
+(`~/.local/bin/fleet-build` on the desktop); the short version for agents is
 [BUILDS.md](BUILDS.md).
 
 ```sh
@@ -136,8 +136,8 @@ fleet-build --phone -- python3 -m pytest    # an arm64 phone job
 - Public committed source + heavy verification -> **Avrea first**. Default
   `avrea-ubuntu-latest-4-vcpu` (16 GB); `-4-vcpu-8gb` saves minutes for
   CPU-bound work. Standard GitHub public runners remain the no-Avrea-budget
-  baseline and fallback, not a reason to contend for MBP memory.
-- Local/private data -> MBP Kueue by default and with `--node mbp`.
+  baseline and fallback, not a reason to contend for the laptop memory.
+- Local/private data -> the laptop Kueue by default and with `--node laptop`.
   `--node mbp-host` is an explicit host escape, not an admission bypass.
   Gradle/Android defaults remain 6 GiB, 4 CPUs and JDK 17, or `--jdk 21`.
   Requests above the configured queue quota exit 75 before staging.
@@ -146,10 +146,10 @@ fleet-build --phone -- python3 -m pytest    # an arm64 phone job
   x86 jobs. Boat -> x86 overflow and Docker jobs within its trial allowance.
   Avrea ARM/macOS are available when architecture/native macOS is required,
   not the default: ARM reference-minute cost is 3x x86.
-- groot only for the GPU or a toolchain that exists only there, said explicitly.
+- The desktop only for the GPU or a toolchain that exists only there, said explicitly.
   Admission waits for bounded `--wait` seconds (default 1800).
-  `--wait 0` disables queue waiting. Never execute a held CPU build on groot.
-- Do not wrap MBP Kueue jobs in manual turnstile or quiet flocks.
+  `--wait 0` disables queue waiting. Never execute a held CPU build on the desktop.
+- Do not wrap the laptop Kueue jobs in manual turnstile or quiet flocks.
   Remove outer admission locks from callers. Existing named wrappers should pass through
   to `fleet-build` without locking. Only Kueue reservations authorize admission.
 - `--node mbp-host` must acquire a Kueue reservation before host execution.
@@ -161,45 +161,45 @@ fleet-build --phone -- python3 -m pytest    # an arm64 phone job
   `toolchains:` (`scripts/fleet-toolchain.sh`: Temurin JDK 17/21 and Bun pinned by
   sha256 in `/opt/fleet`, Android SDK with cmdline-tools pinned by Google's sha1 in
   `/opt/android-sdk`, `/etc/fleet/toolchain.env` sourced by every Linux job);
-  `--check` reports only. Gradle caches stay in `/home/agentjob/.gradle` on the
+  `--check` reports only. Gradle caches stay in `~agentjob/.gradle` on the
   node; the job's scope is stopped at the end, so Gradle/Kotlin daemons never
   outlive it.
 
-### MBP Kueue local builds
+### The laptop Kueue local builds
 
 ```sh
-fleet-build --node mbp --mem 3G --cpus 2 --wait 600 --timeout 3600 -- COMMAND
+fleet-build --node laptop --mem 3G --cpus 2 --wait 600 --timeout 3600 -- COMMAND
 ```
 
-Default non-phone local jobs and `--node mbp` use Kueue.
+Default non-phone local jobs and `--node laptop` use Kueue.
 The parent approved this route after the host-work drain and actual cache workload qualification.
 Do not wrap Kueue submissions in host turnstile or quiet flocks.
 Kueue owns this backend's admission queue.
 
 The backend submits a suspended Job in namespace `fleet-mbp`, labelled
 `kueue.x-k8s.io/queue-name=lanes`. Its LocalQueue points to ClusterQueue `lanes`.
-The MBP flavor supplies worker-only placement. CPU work never moves to groot.
+The laptop flavor supplies worker-only placement. CPU work never moves to the desktop.
 Both `--mem` and `--cpus` become requests and limits.
 
 `--wait 0` means no queue wait on every node. Kueue permits five seconds for
 controller admission, then deletes a still-pending Job and exits 75.
 Positive `--wait N` permits at most N seconds of admission waiting.
-For MBP Kueue, `--wait -1` explicitly waits indefinitely.
+For the laptop Kueue, `--wait -1` explicitly waits indefinitely.
 `--timeout` sets the execution deadline after admission. A command exit,
 admission timeout, execution timeout and transport failure are different outcomes.
 The backend streams pod logs and returns the command's exit status when available.
 Keep the exact job ID when results are uncertain. Do not replay an admitted job blindly.
 
-The controller transfers source with tar through MBP's existing fleet-registry
+The controller transfers source with tar through the laptop's existing fleet-registry
 SSH command as `agentjob`. Remote commands use `bash -c`.
-Staging is `/home/agentjob/.local/state/fleet/kueue/<job>`.
+Staging is `~agentjob/.local/state/fleet/kueue/<job>`.
 The pod mounts source at `/work/src` and runs as UID 1001 with `runAsNonRoot: true`.
-HOME is `/home/agentjob`, mounted read-write to preserve existing build caches.
+HOME is `~agentjob`, mounted read-write to preserve existing build caches.
 Absolute paths under that HOME remain valid across host and Kueue execution.
 Trusted jobs can access that account's other files and caches.
 Both transports set package-cache environment values to HOME-backed disk storage.
-pnpm uses `/home/agentjob/.local/share/pnpm/store`, npm uses `/home/agentjob/.cache/npm`,
-and uv uses `/home/agentjob/.cache/uv`.
+pnpm uses `~agentjob/.local/share/pnpm/store`, npm uses `~agentjob/.cache/npm`,
+and uv uses `~agentjob/.cache/uv`.
 Host staging uses HOME-backed jobs storage. Kueue staging and the pod's `/tmp`
 use per-job HOME-backed disk directories, not host tmpfs.
 The image is `busybox:1.37.0`. Host toolchains remain mounted read-only:
@@ -220,7 +220,7 @@ from total RAM. Use the exact result, capped by allocatable, without GiB roundin
 See [the derivation](BUILDS.md). This is not an instantaneous free-memory quota.
 Recompute after measured changes rather than assuming additional capacity.
 Both `lanes` LocalQueues share that quota, not separate per-namespace budgets.
-During migration, factory's MBP CPU and memory quotas are **zero**.
+During migration, factory's the laptop CPU and memory quotas are **zero**.
 This prevents factory's independent queue from overcommitting the same worker.
 Do not restore factory capacity without an explicit shared-capacity plan.
 Static Kueue quota does not track concurrent direct host work or changing free RAM.
@@ -246,7 +246,7 @@ fleet-build --public --light --src /tmp/public-repo -- python3 -m unittest disco
   select Boat unless a node is pinned. They assert that the source is public.
   Docker is not a preinstalled capability claim. Install and check required
   toolchains in the job command.
-- Use `--public` for reviewed public-source overflow. Normal routing uses MBP Kueue
+- Use `--public` for reviewed public-source overflow. Normal routing uses the laptop Kueue
   and eligible phones. Only exit 75 before a Job ID exists permits overflow to Boat.
   An allocated job never replays automatically, including exit 75.
 - Keep local datasets, private repositories, environment files, credentials,
@@ -284,7 +284,7 @@ fleet-build --public --light --src /tmp/public-repo -- python3 -m unittest disco
   other agents. Do not bypass the guard, create directly, or enable paid usage.
 - On provider/budget hold, `--wait` retries outside admission.
   Do not add host quiet or turnstile flocks around Kueue submissions.
-  `--wait 0` never means indefinite waiting. Only MBP Kueue supports `--wait -1`.
+  `--wait 0` never means indefinite waiting. Only the laptop Kueue supports `--wait -1`.
   Groot never becomes the build fallback.
 
 The [Boat operations guide](BOAT.md) describes the reaper and encrypted-secret
@@ -418,13 +418,13 @@ never existing project default branches.
 
 ```sh
 scripts/fleet nodes                                  # registry + live load/memory/power
-scripts/fleet run --node mbp -- uname -a              # direct CLI, still Kueue
-scripts/fleet run -- make test                       # selected MBP also delegates to Kueue
+scripts/fleet run --node laptop -- uname -a              # direct CLI, still Kueue
+scripts/fleet run -- make test                       # selected the laptop also delegates to Kueue
 scripts/fleet run --class build --mem 3G --cpus 4 --fetch src/dist -- make release
 scripts/fleet run --arch arm64 --tolerate phone -- make test   # allow the phone
-scripts/fleet kill mbp <job-id>
+scripts/fleet kill laptop <job-id>
 ```
-Direct `fleet run --node mbp` and automatically selected MBP work use the same
+Direct `fleet run --node laptop` and automatically selected the laptop work use the same
 Kueue backend as `fleet-build`. This is not a legacy host admission bypass.
 `--node mbp-host` selects exceptional native-host execution with a full-lifetime
 Kueue reservation. `--no-src`, `--fetch`, `--keep` and `--input` retain their interfaces.
@@ -434,8 +434,8 @@ Kueue reservation. `--no-src`, `--fetch`, `--keep` and `--input` retain their in
   worktree it sends tracked and untracked-but-not-ignored files (`git ls-files
   -co --exclude-standard`), so `.git`, build output and ignored files stay
   home. `--src DIR` picks another directory; `--no-src` sends nothing.
-- **Placement**: explicit MBP work delegates to Kueue. Automatic host selection
-  considers class/architecture, taints, health and live capacity. If it selects MBP,
+- **Placement**: explicit the laptop work delegates to Kueue. Automatic host selection
+  considers class/architecture, taints, health and live capacity. If it selects the laptop,
   execution still delegates to Kueue. Other host/phone routes keep their existing
   live admission checks, including `MemAvailable >= mem_floor + --mem`.
   The lowest `load1 / cpus` wins; phones get a +1 penalty so they only take
@@ -444,7 +444,7 @@ Kueue reservation. `--no-src`, `--fetch`, `--keep` and `--input` retain their in
 - **Limits (native host only)**: `mbp-host` and other Linux host jobs run as `agentjob` in
   `systemd-run --user --scope` with `MemoryMax=--mem`, `MemorySwapMax=512M`,
   `CPUQuota=--cpus` and `timeout`. The whole `agentjob` user slice is capped
-  root-side (mbp: 7 GiB, 400 % CPU, 4096 tasks) and cannot reach 10/8,
+  root-side (laptop: 7 GiB, 400 % CPU, 4096 tasks) and cannot reach 10/8,
   172.16/12, 192.168/16, 100.64/10 (tailnet), link-local or ULA addresses.
   Internet works. A job that passes its memory cap is OOM-killed inside its
   scope (exit 137); the host and k3s are untouched.
@@ -454,21 +454,21 @@ Kueue reservation. `--no-src`, `--fetch`, `--keep` and `--input` retain their in
   `~/.local/state/fleet/runs/<job-id>/`. The remote job dir is deleted unless
   `--keep`. Exit code = the job's exit code (75 no room/drained, 124 timeout,
   137 memory).
-- **Stop**: `scripts/fleet kill mbp <job-id>` stops a native host scope, if present,
+- **Stop**: `scripts/fleet kill laptop <job-id>` stops a native host scope, if present,
   before it deletes the Kueue Job. A host reservation must not end before its process.
   Native execution uses deadline T. Its reservation has deadline T+90 seconds
   so the reservation outlasts host termination grace.
   Host-mode `--keep` retains staging/logs, never a running reservation.
-- **Trust**: MBP Kueue and native-host work execute the owner's trusted code.
+- **Trust**: the laptop Kueue and native-host work execute the owner's trusted code.
   Unknown repositories use the restricted `factory` path, not writable agentjob HOME.
 
 ## Job classes (k3s)
 
 `scripts/fleet labels` writes `z0.dev/class-{cpu-heavy,build,render}=true|false`
-on every node from the registry, and taints groot
+on every node from the registry, and taints the desktop
 `z0.dev/host=interactive:PreferNoSchedule`. The per-node Kueue flavors carry the
 same labels, so a queued Job with `nodeSelector: {z0.dev/class-render: "true"}`
-goes to mbp, as does `class-build`; only genuine NVIDIA GPU resource allocation permits heavyweight groot placement
+goes to the laptop, as does `class-build`; only genuine NVIDIA GPU resource allocation permits heavyweight the desktop placement
 (`config/k3s/smoke/class-job.yaml` proves both). A dedicated node (for example a
 future render box) gets a `NoSchedule` taint in the registry, and only Jobs that
 tolerate it land there.
@@ -485,9 +485,9 @@ The user-layer installer backs up and retires the known
 An edited override is not removed. Check `systemctl --user cat fleet-health.service`
 for remaining overrides before diagnosing a mismatch between source and live behavior.
 
-`scripts/fleet health` (a user timer on groot every 2 minutes, installed with
+`scripts/fleet health` (a user timer on the desktop every 2 minutes, installed with
 `scripts/fleet install-timer`) probes every node with `fleet-node-probe` and
-judges it on groot:
+judges it on the desktop:
 
 - tailnet reachable (the probe crossing the tailnet counts), k8s `Ready` and no
   Memory/Disk/PID pressure
@@ -499,12 +499,12 @@ judges it on groot:
 
 After 2 bad checks in a row a `cordon` node is cordoned and annotated
 `z0.dev/cordoned-by=fleet-health` with the reason; after 2 good checks it is
-uncordoned. A node someone cordoned by hand is never uncordoned. groot is
+uncordoned. A node someone cordoned by hand is never uncordoned. The desktop is
 report-only (it hosts the control plane, Kueue and the factory gateway). Phones
 are `pause`d: `fleet run` skips them. Reports: `~/.local/state/fleet/health/<node>.json`
 and `history.jsonl` (bounded). Warnings (pending updates, reboot needed) do not cordon.
 
-For MBP, the same health entrypoint reconciles **both** Kueue ClusterQueues
+For the laptop, the same health entrypoint reconciles **both** Kueue ClusterQueues
 `lanes` and `bench-lanes` using native `spec.stopPolicy=Hold`. A cordon,
 NoSchedule/NoExecute taint, non-Ready or unknown node condition, pressure, or
 failed health probe closes admission immediately, without waiting for strikes.
@@ -513,22 +513,22 @@ keep admission held. Hold stops new quota handouts, not already admitted work.
 Only a Hold acquired from `None` by this guard is restored to `None`, after
 health and Kubernetes conditions recover. Pre-existing operator Hold and
 HoldAndDrain are not overridden. Ownership and previous policy are recorded in
-`z0.dev/fleet-health-queue-hold=mbp:None:v1`; to take over a guard-owned Hold,
+`z0.dev/fleet-health-queue-hold=<node>:None:v1`; to take over a guard-owned Hold,
 remove this annotation while keeping Hold (prefer one atomic API patch).
 Changing to HoldAndDrain also abandons guard ownership. Resource-version tests
 reject concurrent API changes rather than overwrite them.
 
-Run `scripts/fleet health --node mbp` for one reconciliation, with the existing
+Run `scripts/fleet health --node laptop` for one reconciliation, with the existing
 KUBECONFIG and permissions to get Nodes and get/patch ClusterQueues. No new flags
 or cluster resources are required. `scripts/fleet install-timer` installs the
 existing two-minute health timer if absent. Queue/API errors make the health
-command fail and are retained in the MBP health report; an unavailable node read
+command fail and are retained in the laptop health report; an unavailable node read
 attempts to hold both queues but never releases a hold. An unavailable API cannot
 be claimed to have stopped admission. Do not force an uncordon to recover queues.
 
 Offline regression command: `python3 tests/test_fleet_queue_health.py`.
 
-MBP's fleet-owned uncordon also re-reads Kubernetes immediately before acting:
+the laptop's fleet-owned uncordon also re-reads Kubernetes immediately before acting:
 Ready must be True, all pressure conditions False, and no NoSchedule/NoExecute
 taint may remain except Kubernetes' own unschedulable NoSchedule taint.
 Ownership must still be `fleet-health`. Disk space recovery alone does not
@@ -537,9 +537,9 @@ bypass kubelet's DiskPressure hysteresis; failed reads retain the cordon/pause.
 Forced test (what the PR verified):
 
 ```sh
-scripts/fleet health --node mbp --strikes 1 --set min_disk_free_gb=100000   # BAD ... action=cordoned
-kubectl get node mbp                                                       # Ready,SchedulingDisabled
-scripts/fleet health --node mbp --strikes 1                                # OK ... action=uncordoned
+scripts/fleet health --node laptop --strikes 1 --set min_disk_free_gb=100000   # BAD ... action=cordoned
+kubectl get node "$FLEET_LAPTOP_HOST"                                                       # Ready,SchedulingDisabled
+scripts/fleet health --node laptop --strikes 1                                # OK ... action=uncordoned
 ```
 
 ## Node hardening (`scripts/fleet-harden.sh`)
@@ -553,10 +553,10 @@ renders everything into a temp dir without root.
 | Area | Worker setting | Why |
 | --- | --- | --- |
 | journald | persistent, `SystemMaxUse=500M`, `SystemKeepFree=2G`, 1 month | logs survive reboots, never fill the disk |
-| sshd | key-only, `PermitRootLogin prohibit-password`, `MaxAuthTries 3`, `LoginGraceTime 20`; agentjob: keys in root-owned `/etc/ssh/fleet_authorized_keys/agentjob` with `from="<groot>",restrict`, no TTY/forwarding | a job cannot add keys or open tunnels |
-| ufw | incoming deny; `2222/tcp` on tailscale0 **from groot only**; k3s 10250/8472 on tailscale0 | LAN sees nothing; the tailnet sees only k3s ports |
-| fail2ban | **not installed** | password auth is off and 2222 accepts only groot's address, so there is nothing to brute-force; a ban list could only lock groot's agents out |
-| k3s | `Restart=always`, no start limit, `OOMScoreAdjust=-900`; kubelet `system-reserved`, `kube-reserved`, `eviction-hard memory.available<1Gi,nodefs<10%,imagefs<10%`, `eviction-soft 1536Mi/1m` via `/etc/rancher/k3s/config.yaml.d/50-fleet.yaml` | pods together are capped below RAM (mbp allocatable 14.0 -> 11.5 GiB) and evicted before the host starves |
+| sshd | key-only, `PermitRootLogin prohibit-password`, `MaxAuthTries 3`, `LoginGraceTime 20`; agentjob: keys in root-owned `/etc/ssh/fleet_authorized_keys/agentjob` with `from="<desktop>",restrict`, no TTY/forwarding | a job cannot add keys or open tunnels |
+| ufw | incoming deny; `2222/tcp` on tailscale0 **from the desktop only**; k3s 10250/8472 on tailscale0 | LAN sees nothing; the tailnet sees only k3s ports |
+| fail2ban | **not installed** | password auth is off and 2222 accepts only the desktop's address, so there is nothing to brute-force; a ban list could only lock the desktop's agents out |
+| k3s | `Restart=always`, no start limit, `OOMScoreAdjust=-900`; kubelet `system-reserved`, `kube-reserved`, `eviction-hard memory.available<1Gi,nodefs<10%,imagefs<10%`, `eviction-soft 1536Mi/1m` via `/etc/rancher/k3s/config.yaml.d/50-fleet.yaml` | pods together are capped below RAM (laptop allocatable 14.0 -> 11.5 GiB) and evicted before the host starves |
 | logind (laptops) | lid close on AC does nothing | a closed laptop keeps working; on battery the default applies and health cordons it under 40 % |
 | agentjob | own user, home 0700, no groups (not docker/wheel), password locked, lingering user manager, slice caps + IP deny | host jobs cannot see the owner's files, docker or sudo |
 | updates | `fleet-updates.timer` daily: `checkupdates -d` downloads, writes `/var/lib/fleet/updates.json` | see below |
@@ -585,7 +585,7 @@ installed binary's 8192 MiB default per child. This is not the GPU KV context
 size; context 8192 and two parallel slots remain unchanged.
 
 These bounds are containment, not a reservation or model throughput claim.
-The existing `groot-admit` 6144 MiB available-RAM reserve, PSI and swap gates
+The desktop admission lane's existing 6144 MiB available-RAM reserve, PSI and swap gates
 remain unchanged for new jobs. No desktop slice or compositor is changed.
 After applying, inspect `systemctl --user show z0-farm-llama.service` for
 `MemoryHigh`, `MemoryMax`, `MemorySwapMax`, `MemoryCurrent`, `MemorySwapCurrent`
@@ -600,13 +600,13 @@ node (manual interventions, partial kernel/module states), so updates are
 1. Daily, the node downloads pending packages into its cache and records counts
    (`pending`, `kernel_pending`, `core_pending` for openssh/openssl/glibc/sudo/
    systemd/tailscale, `reboot_required`). `fleet health` shows them as warnings.
-2. `scripts/fleet update mbp` shows them; `scripts/fleet update mbp --apply`
+2. `scripts/fleet update laptop` shows them; `scripts/fleet update laptop --apply`
    cordons and drains the node, runs `pacman -Syu --noconfirm`, and uncordons
    only if it succeeded. It never reboots; after a kernel update health warns
    `reboot required` until the owner reboots.
 3. Apply at least weekly, and the same day when `core_pending > 0`.
 
-### groot (server)
+### desktop (server)
 
 Needs the owner's sudo, once (it restarts the k3s server, a short API blip;
 pods keep running):
@@ -621,7 +621,7 @@ sudo scripts/fleet-harden.sh server --restart-k3s \
 
 It sets journald, key-only sshd (only because `~/.ssh/authorized_keys` exists;
 console login is unaffected), the k3s unit drop-in, kubelet reservations,
-the update report and the k3s firewall ports. It does not touch groot's port 22
+the update report and the k3s firewall ports. It does not touch the desktop's port 22
 exposure or anything else on the desktop.
 
 ## Adding a Linux worker
@@ -631,17 +631,17 @@ For the RTX 2080 Super PC, the Oracle VM, and cursor/cos once identified:
 1. On the device: install Linux (CachyOS, or Ubuntu 24.04 arm64 on Oracle), then
    `tailscale up` (Oracle: `--advertise-tags=tag:worker`), and `ufw enable` with
    `ufw allow in on tailscale0 to any port 22 proto tcp` if you use Tailscale SSH.
-2. From groot, prove access: `ssh root@<tailnet-ip> true` (Tailscale SSH; approve
-   the check URL once) or put groot's key in `/root/.ssh/authorized_keys`.
-3. Add the node under `nodes:` in `config/fleet/nodes.yaml` (copy mbp; set
+2. From the desktop, prove access: `ssh root@<tailnet-ip> true` (Tailscale SSH; approve
+   the check URL once) or put the desktop's key in `/root/.ssh/authorized_keys`.
+3. Add the node under `nodes:` in `config/fleet/nodes.yaml` (copy laptop; set
    `ssh_port: 22` for the first enroll, `arch`, `classes`,
    `capabilities`/`toolchains` if it should build, kubelet reservations sized
    to its RAM) and a `node-<name>` flavor in
    `config/k3s/kueue/queues.yaml`. Its `tailnet_ip` goes only in the untracked
    `config/hosts.local.yaml` (see `config/hosts.example.yaml`).
-4. Join k3s (docs/k3s/ONBOARDING.md "Joining an agent"), then from groot:
+4. Join k3s (docs/k3s/ONBOARDING.md "Joining an agent"), then from the desktop:
    ```sh
-   scripts/fleet enroll <name> --port 22     # hardening; opens 2222 for groot
+   scripts/fleet enroll <name> --port 22     # hardening; opens 2222 for the desktop
    # set ssh_port: 2222 in the registry
    scripts/setup-k3s.sh admit <name>         # isolation proof, untaints
    scripts/fleet labels && scripts/setup-k3s.sh kueue
@@ -689,7 +689,7 @@ Neither phone initially exposed Zig.
 S25's stale package database initially produced 404 errors. The owner approved
 a full guest `pacman -Syu`, not a partial refresh. Before that operation,
 explicit and complete package lists recorded 61 and 338 entries at
-`~/.local/state/fleet/package-snapshots/20261023-162245-omarchy-phone/` on groot.
+`~/.local/state/fleet/package-snapshots/20261023-162245-omarchy-phone/` on the desktop.
 Copies remain in the retained guest upgrade job
 `~/fleet-jobs/20261023-162338-a645/src/pre-upgrade-{explicit,all}.txt`.
 The admission check confirmed 64% battery and charging.
@@ -704,7 +704,7 @@ through the package transaction and was removed only on success.
 
 | Job | Phone routing |
 | --- | --- |
-| Owner-owned Python suites, scans, Git work | Prefer phones when MBP is queued. |
+| Owner-owned Python suites, scans, Git work | Prefer phones when the laptop is queued. |
 | Node/Bun tests | Both phones have native runtimes. Keep dependencies arm64, not copied x86 node_modules. |
 | Go/Rust tests | Both phones run native compilers. Keep dependencies arm64-native. |
 | Bend-C or Zig cross-builds | Not qualified. No measured Bend/Zig result. Never execute x86 outputs. |
@@ -764,16 +764,16 @@ the unit tests is an isolated fixture, not evidence of hardware performance.
 | --- | ---: | ---: | --- |
 | S25 `omarchy-phone` | 25.704 s | 33.124 s | `20261023-161317-97f0` |
 | S22 `galaxy-s22plus` | 45.526 s | 55.319 s | `20261023-162125-2eb0` |
-| MBP `mbp` (1 CPU, 512 MiB) | 25.384 s | 87.87 s including quiet-lock wait | `20261023-165950-0d0c` |
+| laptop (1 CPU, 512 MiB) | 25.384 s | 87.87 s including quiet-lock wait | `20261023-165950-0d0c` |
 
 All three jobs exited 0 and printed matching source hashes:
 runner `d44ad6da0a61a4b78e3fab95ffc109a99d74df83b2f9af8c81f2859594b4aaa9`,
 tests `28140676e82c236c7e3e06a55b9fb183c05b36324c56b905405a87ecf2249427`.
-Logs remain under `~/.local/state/fleet/runs/JOB-NODE.log` on groot.
-Phone wall figures measure the direct fleet invocation. MBP's observed command
+Logs remain under `~/.local/state/fleet/runs/JOB-NODE.log` on the desktop.
+Phone wall figures measure the direct fleet invocation. the laptop's observed command
 wall includes the external quiet-lock wait, so it is not a normalized fleet-only
 comparison. Its persisted job log confirms all eight tests and exit 0.
-The MBP attempt used `--wait 0` inside the shared lock. Any admission retry
+The laptop attempt used `--wait 0` inside the shared lock. Any admission retry
 must release the locks and sleep outside them.
 This suite includes wait-based concurrency tests. Do not treat these numbers
 as a CPU or GPU ranking. Source-transfer size also matters: shipping the whole
@@ -807,8 +807,8 @@ The spare S22+ (SM-S906U1) runs the same polite lane as the S25. Differences:
 
 - Its guest is the tailnet node `localhost-0` (`S22_TAILNET_IP`); the Android
   Tailscale app node `galaxy-s22` (`S22_ADB_HOST`) is the same phone. There is no
-  Tailscale SSH in this guest: groot reaches it with key-only OpenSSH on port 8022
-  (`ssh s22`; the host key is pinned in groot's `~/.ssh/known_hosts`). The
+  Tailscale SSH in this guest: the desktop reaches it with key-only OpenSSH on port 8022
+  (`ssh s22`; the host key is pinned in the desktop's `~/.ssh/known_hosts`). The
   registry says `ssh_port: 8022`.
 - Omalauncher ships Tern 0.9.5 at `/opt/tern/tern/tern` and launches it
   directly, so the S25's `~/.local/bin/tern` wrapper (which starts tailscaled,
@@ -817,7 +817,7 @@ The spare S22+ (SM-S906U1) runs the same polite lane as the S25. Differences:
   the supervisor below.
 - Worker mode uses cores 0-6 and four slots, reserving core 7 for its launcher.
 
-Rebuild or repair it from groot (idempotent):
+Rebuild or repair it from the desktop (idempotent):
 
 ```sh
 . ~/.config/dotfiles/private.env   # tailnet addresses: see .env.example
@@ -913,26 +913,26 @@ killed it:
 | Doze/app standby cutting network for the app uid | S22+ was not whitelisted | `deviceidle` whitelist (the uid now sits in netpolicy's power-save allowlist) |
 | Android 12+ phantom-process killer (a cap of 32 child processes per app; every guest process counts) | S22+ had it on (default) | `settings_enable_monitor_phantom_procs=false`, `max_phantom_processes=2147483647` |
 
-`scripts/fleet-phone-keepalive.sh root@<guest-ip> [--port N]` runs on groot and
+`scripts/fleet-phone-keepalive.sh root@<guest-ip> [--port N]` runs on the desktop and
 is idempotent. `fleet-phone-clone.sh` calls it too. It installs:
 
 - **Android side** (`scripts/fleet-phone-android-harden`, through the guest's
-  own adb, or from groot with `-s ip:port`). For `dev.omalauncher` and
+  own adb, or from the desktop with `-s ip:port`). For `dev.omalauncher` and
   `com.tailscale.ipn`: `deviceidle` user whitelist,
   appops `RUN_ANY_IN_BACKGROUND`/`RUN_IN_BACKGROUND` allow, standby bucket
   `active` if lower. Phone-wide: the phantom-process killer off. Each change
   records its undo command first. `... status` shows the current state; `... undo`
   restores the originals. Undo files (original values) are in
-  `~/.local/state/fleet/android-harden/<model>-<serial>.undo.sh` on groot
+  `~/.local/state/fleet/android-harden/<model>-<serial>.undo.sh` on the desktop
   (S25: `SM-S938U-R5CY93G2WNH`, S22+: `SM-S906U1-RFCTA1RZAQY`, also in the
   S22+ guest). Run with `ADB_SERIAL=<current ip:port> sh <file>`.
 - **Guest side**: the runit supervisor and the PulseAudio hook (see Service
   supervision above).
-- **Health** (`fleet health`, groot timer every 2 min). On phones, the probe reports
+- **Health** (`fleet health`, the desktop timer every 2 min). On phones, the probe reports
   `services` = tailscaled / sshd / tern-remote / fleet-supervise (pidfiles and
   /proc, no systemd; `comm`, not `exe`, since another PRoot session sees every
-  exe as proot's loader) and `supervisor_session` (a warning unless `audio`). groot adds `tern remote doctor <user>@<ip>`, and, when
-  groot's adb reaches the phone (`android.adb_host`), whether Omalauncher's
+  exe as proot's loader) and `supervisor_session` (a warning unless `audio`). The desktop adds `tern remote doctor <user>@<ip>`, and, when
+  the desktop's adb reaches the phone (`android.adb_host`), whether Omalauncher's
   service is up and whether the screen is on. Any of these down makes the node
   BAD. Log: `~/.local/state/fleet/health/phone-keepalive.jsonl` (bounded).
   `android.revive: true` (off by default) reopens Omalauncher only when the guest
@@ -987,13 +987,13 @@ helps; disabling the freezer phone-wide would not keep Linux alive.
 1. Install Omalauncher (`kvnloo/omalauncher`, app id `dev.omalauncher`) and let it
    create its Arch Linux ARM guest. Turn on Tailscale inside the guest (its own
    userspace node) and keep the Android Tailscale app signed in.
-2. Let groot in: append groot's `~/.ssh/id_ed25519.pub` to the guest's
+2. Let the desktop in: append the desktop's `~/.ssh/id_ed25519.pub` to the guest's
    `/root/.ssh/authorized_keys` and run `sshd` there (port 8022 if 22 is taken).
 3. Battery access: Android Settings -> Developer options -> Wireless debugging ->
    Pair device with pairing code; in the guest `adb pair <IP:port> <code>`, then
    `adb connect <IP:port on the Wireless debugging screen>`; `adb devices` must
    list it as `device`.
-4. From groot: `pacman -S --needed python` in the guest if missing, then
+4. From the desktop: `pacman -S --needed python` in the guest if missing, then
    `scripts/fleet-phone-clone.sh "root@$S25_TAILNET_IP" root@<guest-ip> --port <port> --model <model>`.
    Add the phone under `nodes:` (copy `galaxy-s22plus`) and its `tailnet_ip` to the
    untracked `config/hosts.local.yaml` (see `config/hosts.example.yaml`).
@@ -1001,7 +1001,7 @@ helps; disabling the freezer phone-wide would not keep Linux alive.
 ## Tailscale SSH
 
 `fleet` uses key-only OpenSSH on 2222 and does not depend on Tailscale SSH.
-Interactive `ssh root@mbp` on :22 still uses Tailscale SSH `check` mode, which
+Interactive `ssh root@<laptop>` on :22 still uses Tailscale SSH `check` mode, which
 expires every 12 h. The ACL change that fixes this properly is in
 `zer0/data/operations/fleet/tailscale-acl-proposal.md` (owner edit).
 
@@ -1031,8 +1031,8 @@ Do not reactivate archived experiment services as part of fleet enrollment.
 
 ## Artifact lease timer and disk pressure
 
-`config/fleet/artifact-leases.json` fixes the controller targets: groot owner
-`kvn`, strict SSH alias `mbp` (hostname `mbp`, owner `kvn`, home `/home/kvn`),
+`config/fleet/artifact-leases.json` fixes the controller targets: the desktop owner
+(the running user), strict SSH alias `$FLEET_LAPTOP_HOST` (owner and home from the node's own account),
 and Android hardware identities S22 `RFCTA1RZAQY` / `SM-S906U1` and S25
 `R5CY93G2WNH` / `SM-S938U`. Existing SDK adb transports are discovered without
 port scanning, pairing, UI interaction or changes to serving paths.
@@ -1063,7 +1063,7 @@ report incomplete; incomplete reports produce a nonzero controller result.
 Repeatable `--node s22 --node s25` restricts a real apply to those nodes.
 
 The report-only `artifact-leases.timer` checks every five minutes. It targets
-groot, MBP and S22 only; S25 is excluded pending its separate cleanup review.
+The desktop, the laptop and S22 only; S25 is excluded pending its separate cleanup review.
 It neither enrolls leases nor deletes artifacts. `--monitor` runs each node
 hourly otherwise and immediately on a check below 10% free space.
 
@@ -1078,10 +1078,10 @@ resource cap.** Pressure does not shorten leases or override live/unknown
 protection; expired-oldest removal remains the core's ordering policy.
 Timer runs serialize through a controller lock; the core has its own lock.
 
-### MBP worker-stage retention
+### The laptop worker-stage retention
 
 `scripts/fleet-stage-retention.py` is a separate Groot-controlled actor for
-`/home/agentjob/.local/state/fleet/kueue/fleet-mbp-*` only; it never touches
+`~agentjob/.local/state/fleet/kueue/fleet-mbp-*` only; it never touches
 Kevin's home, arbitrary jobs, or Groot source archives. No worker Kubernetes
 credentials or sudo are required. Groot needs existing all-namespace read access
 to Jobs, Pods and Kueue Workloads; SSH uses the existing strict registry transport
@@ -1090,7 +1090,7 @@ as unprivileged `agentjob`. API/SSH failures abort, never authorize deletion.
 Generate the explicit bounded plan (default is read-only):
 
 ```sh
-python3 scripts/fleet-stage-retention.py --output /mnt/zer0models/tmp/mbp-stage-plan.json
+python3 scripts/fleet-stage-retention.py --output $ZER0_STORAGE_ROOT/tmp/laptop-stage-plan.json
 ```
 
 Only expired, valid spool leases with durable terminal **Job** evidence qualify.
@@ -1113,7 +1113,7 @@ within five minutes; this acknowledgement is mandatory because API observation
 alone cannot prevent a concurrent submitter from referencing an old cache:
 
 ```sh
-python3 scripts/fleet-stage-retention.py --apply-plan /mnt/zer0models/tmp/mbp-stage-plan.json --submissions-quiesced --output /mnt/zer0models/tmp/mbp-stage-applied.json
+python3 scripts/fleet-stage-retention.py --apply-plan $ZER0_STORAGE_ROOT/tmp/laptop-stage-plan.json --submissions-quiesced --output $ZER0_STORAGE_ROOT/tmp/laptop-stage-applied.json
 ```
 
 Apply re-reads API liveness and fetched content, then removes only unchanged
@@ -1129,7 +1129,7 @@ on `~/.local/state/fleet/stage-retention.lock` around stage publication and Job
 creation; retention holds the exclusive side. Provisioning can select:
 
 ```sh
-python3 scripts/fleet-stage-retention.py --automatic --output /mnt/zer0models/tmp/mbp-stage-automatic.json
+python3 scripts/fleet-stage-retention.py --automatic --output $ZER0_STORAGE_ROOT/tmp/laptop-stage-automatic.json
 ```
 
 This mode holds that lock across report, explicit identity-plan construction,
@@ -1158,20 +1158,20 @@ For a read-only four-node receipt after authorization to run the core:
 python3 scripts/artifact-lease-controller.py --output "$HOME/.local/state/artifact-leases/reports"
 ```
 
-Controller tests (run on MBP together with the settled core tests):
+Controller tests (run on the laptop together with the settled core tests):
 `python3 -m unittest discover -s tests -p 'test_artifact_lease*.py'`.
 
-### MBP kubelet disk policy and recovery
+### The laptop kubelet disk policy and recovery
 
-The MBP registry sets image GC high/low thresholds to 80%/70%, disk eviction
+The laptop registry sets image GC high/low thresholds to 80%/70%, disk eviction
 soft thresholds to 12% available with a two-minute grace, and hard thresholds
 to 10%. Memory thresholds and the 2% minimum disk reclaim margin remain.
-`fleet enroll mbp` forwards those exact kubelet arguments; source edits alone
-do not apply them. Enrollment requires root SSH on the MBP's configured port
+`fleet enroll laptop` forwards those exact kubelet arguments; source edits alone
+do not apply them. Enrollment requires root SSH on the laptop's configured port
 and can restart its k3s agent. It is an owner-operated maintenance action, not
 permission for an agent to change privileged settings.
 
-On the MBP, the owner can inspect inaccessible stores and prune unused images:
+On the laptop, the owner can inspect inaccessible stores and prune unused images:
 
 ```sh
 sudo du -xm --max-depth=1 /var/lib/rancher/k3s/agent /var/lib/kubelet /var/log/pods
@@ -1181,7 +1181,7 @@ sudo k3s crictl rmi --prune
 Then, from Groot using the configured root SSH key:
 
 ```sh
-scripts/fleet enroll mbp
+scripts/fleet enroll laptop
 ```
 
 Do not lower eviction thresholds or force-uncordon a pressured node. Space
@@ -1197,7 +1197,7 @@ without staging for `--wait 0`; `--wait -1` waits indefinitely. Direct Python
 test overflow treats a held queue or unavailable Node as unavailable capacity.
 
 New terminal receipts retain confirmed fetch completion and completion-relative
-expiry. `mbp.stage_retention.completed_hours` defaults to 24; debug `--keep`
+expiry. `laptop.stage_retention.completed_hours` defaults to 24; debug `--keep`
 expires after `keep_hours` (72). Legacy keeps without an expiry remain protected.
 Fetch failures retain the Job/source and cannot trigger automatic client cleanup.
 After a normal merge, `scripts/install-host-storage.sh --activate` installs the
@@ -1241,4 +1241,4 @@ No user-unit desktop `ManagedOOMPreference=avoid` is installed: systemd ignores
 UID-owned preferences for root-ancestor swap victim selection. These workload
 limits reduce the failure mechanism, not a universal no-OOM guarantee; the
 privileged reservation/candidate-policy proposal is in the private operations
-`groot-oom/SYSTEM-OOMD.md`. Keep groot-admit's RAM reserve gate unchanged.
+the desktop OOM notes (private operations repo). Keep the desktop admission lane's RAM reserve gate unchanged.

@@ -83,7 +83,7 @@ def customize_audio_panel(text: str) -> str:
 
     FileView {
       id: dspConfigFile
-      path: "/home/kvn/workspace/.files/config/pipewire/pipewire.conf.d/10-headphone-dsp.conf"
+      path: "@DSP_CONF@"
       printErrors: false
       watchChanges: true
       onFileChanged: reload()
@@ -307,7 +307,7 @@ def customize_audio_panel(text: str) -> str:
                 }
 """,
     )
-    return text
+    return text.replace("@DSP_CONF@", str(ROOT / "config/pipewire/pipewire.conf.d/10-headphone-dsp.conf"))
 
 
 def customize_display_tab(text: str) -> str:

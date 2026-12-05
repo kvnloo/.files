@@ -1,18 +1,18 @@
-# Builds and tests: run them on the fleet, not on groot
+# Builds and tests: run them on the fleet, not on the desktop
 
-groot is the owner's desktop, the k3s server and the GPU box, and it is often
+The desktop is the owner's workstation, the k3s server and the GPU box, and it is often
 short on memory with `heavy.lock` queued behind other agents. Builds and test
 suites go to the workers by default:
 
 | Work | Where | Command |
 | --- | --- | --- |
 | Public-source heavy installs/full suites/compiler gates | Avrea (4 vCPU by default) | `fleet-build --node avrea -- bash -lc 'npm ci && npm test'` |
-| Local/private data, native-toolchain Gradle/Android | MBP Kueue, subject to quota | `fleet-build --node mbp --class build -- ./gradlew assembleFullDebug` |
-| Local-data Bun/Node/Python suites, `make` | MBP Kueue | `fleet-build --node mbp -- bun test` |
+| Local/private data, native-toolchain Gradle/Android | The laptop Kueue, subject to quota | `fleet-build --node laptop --class build -- ./gradlew assembleFullDebug` |
+| Local-data Bun/Node/Python suites, `make` | The laptop Kueue | `fleet-build --node laptop -- bun test` |
 | Light arm64-safe tests, scans, git work | phones | `fleet-build --phone -- python3 -m pytest tests/unit` |
 | x86 overflow and Docker | boat (trial allowance) | pin the admitted boat host lane |
-| Genuine GPU work | groot, inside the bounded agent envelope | allocate/prove the GPU; a name or render label is not enough |
-| CPU-only film delivery | mbp | `fleet-fframes-delivery --out NEW_DIRECTORY --wait 0` |
+| Genuine GPU work | The desktop, inside the bounded agent envelope | allocate/prove the GPU; a name or render label is not enough |
+| CPU-only film delivery | The laptop | `fleet-fframes-delivery --out NEW_DIRECTORY --wait 0` |
 | code from an unknown repo | k3s `factory` queue | oss-factory `factory submit` |
 
 `~/.local/bin/fleet-build` points to the installed admission owner's isolated
@@ -27,28 +27,28 @@ The monthly budget guard warns at80% and refuses at95% projected usage,
 with rate-normalized minutes and a current operator billing baseline.
 See [Avrea routing, budget and security](README.md#avrea-public-exact-head-lane).
 
-Default non-phone local jobs and explicit `--node mbp` use Kueue.
+Default non-phone local jobs and explicit `--node laptop` use Kueue.
 `--node mbp-host` selects the host escape with a full-lifetime Kueue reservation.
 Explicit phone, Boat and Avrea routes retain their own backends.
-The MBP backends preserve the caller's relative directory and never select groot.
-Direct `scripts/fleet run --node mbp` and automatically selected MBP work also
+The laptop backends preserve the caller's relative directory and never select the desktop.
+Direct `scripts/fleet run --node laptop` and automatically selected the laptop work also
 delegate to Kueue. They do not bypass shared admission.
 The desktop-admission regressions use a separate Linux-worker fixture for the
-direct host thermal, offline and pause gates. MBP routing is checked separately:
+direct host thermal, offline and pause gates. The laptop routing is checked separately:
 it must invoke `fleet-kueue`, forward the complete CLI workload options and
-propagate admission holds without a direct host or groot fallback.
+propagate admission holds without a direct host or the desktop fallback.
 Use `mbp-host` only for exceptional native-host requirements.
 
 ```sh
-cd /mnt/zer0models/noop-oura/android
+cd $ZER0_STORAGE_ROOT/noop-oura/android
 fleet-build --class build --fetch app/build/outputs/apk/full/debug --out /tmp/noop-apk -- ./gradlew assembleFullDebug
 # -> /tmp/noop-apk/debug/app-full-debug.apk, signed with the repo's fork-debug.keystore
 
-cd /mnt/zer0models/lawnchair-z0live
+cd $ZER0_STORAGE_ROOT/lawnchair-z0live
 fleet-build --class build --jdk 21 -- ./gradlew assembleLawnWithQuickstepPlayDebug
 ```
 
-- `./gradlew ...` implies `--android`: capability `android-build` (mbp), 6 GiB
+- `./gradlew ...` implies `--android`: capability `android-build` (laptop), 6 GiB
   job memory, 4 CPUs, JDK 17. `--jdk 21` for Lawnchair. Override with `--mem`,
   `--cpus`, `--node`.
   Full-CPU builds must set `--class build`; otherwise an all-CPU request
@@ -62,15 +62,15 @@ fleet-build --class build --jdk 21 -- ./gradlew assembleLawnWithQuickstepPlayDeb
 - `--node mbp-host` must acquire its Kueue reservation before host execution.
   Retain the reservation until the host process and all its children stop.
   The old 7 GiB host slice is a safety ceiling, not a second admission budget.
-- MBP Kueue jobs enter the `lanes` LocalQueue in namespace `fleet-mbp` as suspended
-  Kubernetes Jobs. Kueue admits them against the MBP flavor quota.
+- The laptop Kueue jobs enter the `lanes` LocalQueue in namespace `fleet-mbp` as suspended
+  Kubernetes Jobs. Kueue admits them against the laptop flavor quota.
   Queued jobs do not consume CPU.
 - `--wait 0` means no queue wait on all nodes. Kueue permits five seconds for
   controller admission, then deletes a still-pending Job and exits 75.
   Positive `--wait N` permits at most N seconds of admission waiting.
-  For MBP Kueue, `--wait -1` explicitly waits indefinitely.
+  For the laptop Kueue, `--wait -1` explicitly waits indefinitely.
   `--timeout SECONDS` limits execution after admission, not queue time.
-  A busy queue is not permission to execute on groot.
+  A busy queue is not permission to execute on the desktop.
 - Kueue `--mem` and `--cpus` set both container requests and limits.
   Requests above the total queue quota exit 75 immediately, before staging.
   The default build request remains 3 GiB. Gradle remains 6 GiB.
@@ -97,11 +97,11 @@ Kueue worker-only placement, the bounded supervisor, and guarded delivery contin
   The result remains below allocatable `12046536Ki` (`12335652864` bytes).
   This is a static capacity plan, not instantaneous available-memory admission.
   Recompute after measured changes rather than assuming additional capacity.
-- During migration, factory's MBP CPU and memory quotas are zero. Otherwise its
+- During migration, factory's the laptop CPU and memory quotas are zero. Otherwise its
   independent queue could overcommit the same worker. Restore capacity only through
   an explicit shared-capacity plan. Both `lanes` LocalQueues share one quota.
 - Source transfers use tar through the existing fleet registry and SSH command
-  for MBP's `agentjob` identity. Remote commands use `bash -c`.
+  for the laptop's `agentjob` identity. Remote commands use `bash -c`.
   Git sources include existing cached and untracked, non-ignored files only;
   sparse skip-worktree entries and staged/unstaged deletions are excluded.
   Sources inside a Git subdirectory use that repository's selection rules.
@@ -112,11 +112,11 @@ Kueue worker-only placement, the bounded supervisor, and guarded delivery contin
   changes; an unstable tree is refused rather than shipped mixed.
   The receipt records archive SHA-256, Git HEAD, dirty flag, include list, and
   source/archive sizes before transfer. Later source edits cannot change it.
-  Snapshot archives live beside fleet's configured runs storage, not groot's
+  Snapshot archives live beside fleet's configured runs storage, not the desktop's
   root filesystem. Python guest source-size admission uses the same selection.
   A source snapshot is not a Git checkout: tests requiring Git metadata must
   construct their own fixture rather than expect the sender's `.git`.
-  Staging is `/home/agentjob/.local/state/fleet/kueue/<job>` on MBP.
+  Staging is `~agentjob/.local/state/fleet/kueue/<job>` on the laptop.
   The pod mounts source at `/work/src` through hostPath.
   It runs as `agentjob`, UID 1001, with `runAsNonRoot: true`.
 
@@ -133,12 +133,12 @@ fleet-build --class test --src "$PWD" \
   --src-include tests/test_x.py -- python3 -m unittest discover -s tests -p test_x.py
 ```
 
-- HOME is `/home/agentjob`, mounted read-write to retain existing build caches.
+- HOME is `~agentjob`, mounted read-write to retain existing build caches.
   Absolute paths under that HOME remain valid in host and Kueue jobs.
   Trusted jobs can access that account's other files and caches.
   Both transports set package-cache environment values to HOME-backed disk storage.
-  pnpm uses `/home/agentjob/.local/share/pnpm/store`.
-  npm uses `/home/agentjob/.cache/npm`. uv uses `/home/agentjob/.cache/uv`.
+  pnpm uses `~agentjob/.local/share/pnpm/store`.
+  npm uses `~agentjob/.cache/npm`. uv uses `~agentjob/.cache/uv`.
   Host transport staging uses HOME-backed jobs storage, not host `/tmp`.
   Kueue staging and the pod's `/tmp` use per-job HOME-backed disk directories.
   The parent approved default routing after actual cache qualification and host-work drain.
@@ -152,7 +152,7 @@ fleet-build --class test --src "$PWD" \
   admission. This namespace label does not make the pod privileged.
   Existing `lanes` and `factory` namespaces remain restricted.
 - The backend streams pod logs and saves
-  `~/.local/state/fleet/runs/<job>-mbp.log`.
+  `~/.local/state/fleet/runs/<job>-<node>.log`.
   It returns the container command's exit status when available.
   Oversized requests and admission timeout return 75. Execution deadline returns 124.
   Interrupted execution returns 130. A failed Job without a container result returns 1.
@@ -168,7 +168,7 @@ fleet-build --class test --src "$PWD" \
   `--out DIR` also copies requested results there.
 - Native execution has deadline T. Its reservation deadline is T+90 seconds
   so host termination grace remains covered.
-  `scripts/fleet kill mbp <job-id>` stops a native host scope, if present,
+  `scripts/fleet kill laptop <job-id>` stops a native host scope, if present,
   before deleting its Kueue Job. Other host/phone routing remains unchanged.
 - Workload manifests for the migrated Hermes executor and quackles stay in
   `hermes-k8s-lab`. `.files` owns fleet policy, queue declarations and references.
@@ -202,7 +202,7 @@ from phone-wide `MemAvailable`, or reserve RAM for Android on the agent's behalf
 
 ## Artifact leases
 
-Fleet SSH/guest jobs, native adb jobs, MBP Kueue stages, fetched job
+Fleet SSH/guest jobs, native adb jobs, the laptop Kueue stages, fetched job
 directories and `fleet-build --out` directories receive `.artifact-lease.json`.
 The `z0.artifact-lease.v1` record names the owning job, node, canonical path,
 artifact kind, UTC epoch creation time, seven-day TTL (604800 seconds), and
@@ -215,7 +215,7 @@ Shared phone controller/worker JSON spool records remain receipts, not
 independently leased directories. Unknown live artifacts remain protected;
 a sidecar does not grant deletion authority or expand cleanup allowlists.
 Payload-return paths publish an atomic numeric `exit` receipt for Linux jobs,
-MBP host/container jobs, and guest jobs with definitive succeeded/failed
+The laptop host/container jobs, and guest jobs with definitive succeeded/failed
 outcomes. Disconnected controllers, admission holds, evicted containers,
 interrupted guest jobs and retryable attempts do not synthesize terminal
 receipts. Missing terminal evidence keeps an expired spool protected.
