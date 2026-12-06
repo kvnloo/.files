@@ -82,7 +82,8 @@ export VECLIB_MAXIMUM_THREADS=10
 # Increase Node.js heap for large AI agent processes
 export NODE_OPTIONS="--max-old-space-size=8192"
 
-# Keep big caches off the nearly-full root disk
-export PLAYWRIGHT_BROWSERS_PATH=/workspace/cache/ms-playwright
-export UV_CACHE_DIR=/workspace/cache/uv
-export npm_config_cache=/workspace/cache/npm
+# Canonical single cache root (~/.cache/studio) for interactive shells even if
+# ~/.zshenv has not yet been linked to config/zsh/.zshenv
+_ENV_ZSH_DIR="${ZSHRC_DIR:-${${(%):-%N}:A:h}}"
+[ -r "$_ENV_ZSH_DIR/cache-root.zsh" ] && source "$_ENV_ZSH_DIR/cache-root.zsh"
+unset _ENV_ZSH_DIR

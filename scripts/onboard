@@ -120,6 +120,7 @@ run_core_links() {
   fi
 
   onboard_link "$repo/.gitconfig" "$HOME/.gitconfig"
+  onboard_link "$repo/config/zsh/.zshenv" "$HOME/.zshenv"
   onboard_link "$repo/config/zsh/.zshrc" "$HOME/.zshrc"
   onboard_link "$repo/config/.tmux.conf" "$HOME/.tmux.conf"
   onboard_link "$repo/config/fish" "$HOME/.config/fish"
