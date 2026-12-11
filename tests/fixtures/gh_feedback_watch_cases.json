@@ -1,0 +1,106 @@
+[
+  {
+    "name": "the-elephant#3 drive-by praise",
+    "repo": "c0wb0yp0tat0/the-elephant",
+    "number": 3,
+    "reason": "mention",
+    "author": "c0wb0yp0tat0",
+    "url": "https://github.com/c0wb0yp0tat0/the-elephant/issues/3#issuecomment-7497832510",
+    "body": "@xngg1021 — I just received [this](https://github.com/c0wb0yp0tat0/the-elephant/issues/3#issuecomment-7495245516), and I'm still letting it land. It arrived while I was away from the keyboard, so I caught up to it late — that's on me, not on the comment.\n\nQuick receipt first, since your housekeeping note asked for none: the six blockers on #7 are all merged and CI-enforced now (df37e42, Sections 5–10 on this thread, receipts bound to current main). Zero rush, and they were landed exactly because you lined them out.\n\nOn the bigger piece — the distillery and the counterfactual receipt bar: I want to sit with it properly before I answer, because you didn't write it for a drive-by. The one part I most want to fold into our receipts is lesson one — binding the simulated merged-tree SHA plus a revert-to-red check, not just the pinned file list. It's the right bar. Give me a little time and I'll come back with a real response, not a polite one.\n\nRyan\n\n---\n\nPrepared with Hermes-Agent; reviewed by c0wb0yp0tat0 before posting",
+    "expect": {
+      "attributed": null,
+      "class": "feedback"
+    }
+  },
+  {
+    "name": "hermes-agent#143379 slope is not slop",
+    "repo": "NousResearch/hermes-agent",
+    "number": 143379,
+    "reason": "mention",
+    "author": "xngg1021",
+    "url": "https://github.com/NousResearch/hermes-agent/issues/143379#issuecomment-7428983637",
+    "body": "@c0wb0yp0tat0 @kvnloo @3oltan-seo @ZacharyThomasStone @jfugalde @Finn763 — really glad to see the close-out order click into place so smoothly, and kudos to @kvnloo for standing up [`kvnloo/hermes-memory-chain`](https://github.com/kvnloo/hermes-memory-chain) and a working `port/v0.1` branch overnight.\n\nSharing a few practical notes to help wrap this up cleanly: **(I)** near-term rollout options for @c0wb0yp0tat0's pilot alongside the queue math behind keeping the core footprint tiny, **(II)** @kvnloo's bare-store question, five concrete catches from running `port/v0.1` locally, and a small layout tweak to make the new repos genuinely harness-neutral from day one, and **(III)** clear credit/IP hygiene as follow-on work moves into its own home.\n\n---\n\n### I. Re: @c0wb0yp0tat0 — getting the fix into users' hands & pacing around upstream queue dynamics\n\n1. **Unblocking live pilots right away via pinned local patch stacks:**\n   If your pilot seats or `@3oltan-seo`'s contour are waiting on restored `read` + echo scrubbing, you don't have to hold field work hostage to upstream review timing. With `34,400+` open PRs (`54,500+` open items overall), even a clean security fix can sit in line for a while simply due to maintainer queue depth. Since @kvnloo already packaged clean `git am` series under `core-seam/floor-141876/` and `against-main-plus-memv3-fix/`, the most reliable path for active pilots is to pin a known-good `main` commit and apply that patch stack across your local/fleet checkouts with a one-line script — letting your field work move today while the upstream PR waits its turn.\n2. **Merging `fix/restore-read-action-e8` (`d9c10eac`) with `memv3-fix` into `#141876` (`#127`):**\n   I just compared @c0wb0yp0tat0's newly pushed `d9c10eac` against @kvnloo's `floor-141876/0004` patch — taking **`memv3-fix` as the base** and folding one detail from `d9c10eac` gives the cleanest union:\n   - *What `memv3-fix` catches that `d9c10eac` misses:* (a) `d9c10eac` (`L420`) only scrubs the four singular string keys (`removed_entry`, etc.), missing `_batch`'s plural `dict[int, str]` echoes (`removed_entries`, `replaced_entries`, `patched_entries` at `L723–728` — the primary `operations=[...]` surface); (b) `d9c10eac` (`L550–553`) truncates `entries[i][:80]` *before* running `_sanitize_hints`, so an entry whose threat pattern sits past char `80` (or straddles the cut) passes the scan and leaks its first `80` chars; and (c) `memv3-fix` already fixes the stale `tools.threat_patterns` import on current `main`.\n   - *What to keep from `d9c10eac`:* `d9c10eac` explicitly runs `_sanitize_entry` on `patched_entry_after` (and do the same for `patched_entries_after`), which catches any spliced result not present in `before`. Updating `#141876` in place with that combined diff (plus `Co-authored-by:` trailers for @jfugalde and @kvnloo, and minimal fixture churn) gives reviewers one tight, self-contained PR.\n3. **Why keeping core to the floor + `~62`-line seam matches the repository's growth physics:**\n   Looking at commit history (`42,573` first-parent commits through late October; physical source growing from `~15K` lines in January to `1.66M+` on a `~151-day` doubling slope), any fast-moving open repo in an era of near-zero-cost code generation ($c_{\\text{gen}} \\to 0$) faces the same structural tension. Under $S = H(L \\mid E) + H(K \\mid L, E)$, individual patches easily satisfy local checks ($\\Delta H(L \\mid E) \\lt 0$) while adding cross-module coupling ($\\Delta H(K \\mid L, E) \\gt 0$). Because human maintainer bandwidth $M_D$ is finite ($\\dot{D} = A + B \\cdot D - \\min(\\mu_D D, M_D)$), follow-up maintenance naturally crowds out review capacity for larger subsystem rewrites. Keeping the upstream ask down to the safety floor and a `~62`-line seam respects core maintainers' bandwidth while freeing the richer ideas to evolve at full speed in dedicated repos.\n\n---\n\n### II. Notes for @kvnloo: bare-store default (`#124`), 5 catches on `port/v0.1`, and true harnes",
+    "expect": {
+      "attributed": "mention",
+      "class": "feedback"
+    }
+  },
+  {
+    "name": "IfcOpenShell#10484 third-party AI-disclosure footer",
+    "repo": "IfcOpenShell/IfcOpenShell",
+    "number": 10484,
+    "reason": "comment",
+    "author": "brunopostle",
+    "url": "https://github.com/IfcOpenShell/IfcOpenShell/pull/10484#issuecomment-7581316428",
+    "body": "_Written with the help of an AI coding tool._\n\n## Review checklist\n\nAnyone can review this, and a report from someone who has tried it makes it much easier to merge. Copy the list into a comment of your own and tick what you checked (only maintainers can tick the boxes here). Say what you tried it on and anything that surprised you, even if everything works.\n\n**How to try it:** install the Bonsai unstable build, clone IfcOpenShell, `gh pr checkout 10484`, run `python src/bonsai/scripts/dev_environment.py` and restart Blender. `git checkout v0.9.0` and a restart take you back.\n\nTest files: [analysis-models](https://github.com/IfcOpenShell/analysis-models/tree/main/ifcFiles).\n\n### General\nThese follow [AGENTS.md](https://github.com/IfcOpenShell/IfcOpenShell/blob/v0.9.0/AGENTS.md), which applies to every PR, AI-assisted or not.\n\n- [ ] **The problem is real.** On v0.9.0 without this PR you can see the bug, or the missing feature really is missing.\n- [ ] **It does one thing.** Every changed file and line serves the stated purpose.\n- [ ] **Nothing extra.** No reformatting, renames, new docstrings or comments, refactoring, or fixes outside its purpose, and its size is in proportion to what it does.\n- [ ] **It can't be usefully split.** If it holds two changes that could each be merged alone, it should be two PRs (or at least two standalone commits).\n- [ ] **No duplicate.** No other open PR or issue already covers it, or the description says how they relate (search open PRs for the issue number and for PRs touching the same files).\n- [ ] **AI use is acknowledged.** The description says which parts are AI-generated, each commit that changes existing code says so in its body, and each new AI-generated file says so near its top.\n- [ ] **Commits.** Subjects are 50 characters or fewer and imperative; a stacked PR says which commits are its own.\n- [ ] **Tests.** A testable change comes with tests, and ideally they fail without it. CI is green.\n\n### Trying it\n- [ ] `building_02.ifc`, load case `Extra_dead` (711 loads), **Show Loads** on. Click objects one after another: selection is immediate (on v0.9.0 each click takes seconds).\n- [ ] The drawn loads still follow every change: edit a load value, add a load, remove one, change load case, undo and redo each.\n- [ ] Move a structural item (G): its loads move with it.\n- [ ] Change a display setting (point forces display, scale): the loads redraw.\n- [ ] Open another file, or start a new project: none of the first file's loads stay drawn.\n",
+    "expect": {
+      "attributed": null,
+      "class": "feedback"
+    }
+  },
+  {
+    "name": "Handy#1931 did you run (question to a third party)",
+    "repo": "cjpais/Handy",
+    "number": 1931,
+    "reason": "mention",
+    "author": "xronocode",
+    "url": "https://github.com/cjpais/Handy/pull/1931#issuecomment-7572968912",
+    "body": "Thanks for trying it, @sciunto. Which build did you run? Could you paste the file name of the deb, or the link to the workflow run you took it from?\r\n\r\nI ask because this PR has no test build of its own yet. The latest PR Test Build run is for #2644, and a deb from there has none of the changes from here. ",
+    "expect": {
+      "attributed": null,
+      "class": "feedback"
+    }
+  },
+  {
+    "name": "FreeCAD#34952 closing note to jsquaredz",
+    "repo": "FreeCAD/FreeCAD",
+    "number": 34952,
+    "reason": "comment",
+    "author": "maxwxyz",
+    "url": "https://github.com/FreeCAD/FreeCAD/pull/34952#issuecomment-7611746899",
+    "body": "Hi! Due to huge spike of PRs submitted to the project mostly done solely using AI tooling we will be more strict with our [contribution policy](https://github.com/FreeCAD/FreeCAD/blob/main/CONTRIBUTING.md) about the submissions.\n\nSince we are not fully sure how much human expertise and knowledge was put in making of this PR and it seems that it was AI generated without much review or human action we are closing it. \n\nIf you feel that we made mistake and closing your contribution was unjustified - feel free to contact us via any means you feel. We're happy to work with you as contributor, but we need to be sure that we are dealing with fellow human being - just join us on any community channel and talk to us.\n\nThanks for understanding!",
+    "expect": {
+      "attributed": null,
+      "class": "feedback"
+    }
+  },
+  {
+    "name": "bpftrace#5484 AI slop aimed at @kvnloo",
+    "repo": "bpftrace/bpftrace",
+    "number": 5484,
+    "reason": "mention",
+    "author": "jordalgo",
+    "url": "https://github.com/bpftrace/bpftrace/pull/5484#issuecomment-7591096995",
+    "body": "@kvnloo Please do not paste AI slop output randomly on to PRs here. Even if there is a nugget of truth to them, we want humans to be reviewing and commenting (even if it's knowledge gained from AI reviews).",
+    "expect": {
+      "attributed": "mention",
+      "class": "complaint"
+    }
+  },
+  {
+    "name": "neovim#43178 low-effort on our PR",
+    "repo": "neovim/neovim",
+    "number": 43178,
+    "reason": "author",
+    "author": "justinmk",
+    "url": "https://github.com/neovim/neovim/pull/43178#issuecomment-7615938576",
+    "body": "Thanks for your interest in making Nvim better. However, this looks like a low-effort AI contribution, and we don't need those.\r\n\r\nPlease review [CONTRIBUTING.md](https://github.com/neovim/neovim/blob/master/CONTRIBUTING.md).\r\n\r\nBecause of the volume of AI PRs, we will block users with no warning if PRs do not show evidence of:\r\n\r\n1. Clueful review of CONTRIBUTING.md\r\n2. Human effort put into the decisions of the proposed change.\r\n    - This especially implies finding ways to make the reviewer's job easier. That often means \"less is more\", but also just the right amount, of code, docs, PR comments, PR desc., etc.",
+    "expect": {
+      "attributed": "author",
+      "class": "complaint"
+    }
+  },
+  {
+    "name": "hotosm/tasking-manager#7341 maintainer on our PR",
+    "repo": "hotosm/tasking-manager",
+    "number": 7341,
+    "reason": "author",
+    "author": "ramyaragupathy",
+    "url": "https://github.com/hotosm/tasking-manager/pull/7341#issuecomment-6053817500",
+    "body": "@kvnloo - thank you for declaring the AI level honestly. Under HOT’s [AI policy](https://responsibleai.guide/managing-ai-contributions/), level 5 PRs aren’t ready for review yet. Once you’ve read through the changes, tested them yourself (ideally against a real archived project) and can explain the approach, please update the AI usage level and mark this ready. We’ll review it then.\r\n\r\ncc @sumitdahal7 @prabinoid ",
+    "expect": {
+      "attributed": "author",
+      "class": "feedback"
+    }
+  }
+]
