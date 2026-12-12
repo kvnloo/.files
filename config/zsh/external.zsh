@@ -6,8 +6,9 @@
 # ──────────────────────────────────────────────────────────────────────────────
 # asdf - version manager
 # ──────────────────────────────────────────────────────────────────────────────
-if [ -f /home/linuxbrew/.linuxbrew/opt/asdf/libexec/asdf.sh ]; then
-  . /home/linuxbrew/.linuxbrew/opt/asdf/libexec/asdf.sh
+# (Homebrew is set up below; HOMEBREW_PREFIX may already come from env or .env.local.)
+if [ -n "${HOMEBREW_PREFIX:-}" ] && [ -f "$HOMEBREW_PREFIX/opt/asdf/libexec/asdf.sh" ]; then
+  . "$HOMEBREW_PREFIX/opt/asdf/libexec/asdf.sh"
 elif [ -f /opt/asdf-vm/asdf.sh ]; then
   . /opt/asdf-vm/asdf.sh
 elif command -v brew &>/dev/null && [ -f "$(brew --prefix asdf 2>/dev/null)/libexec/asdf.sh" ]; then
@@ -22,8 +23,9 @@ fi
 # ──────────────────────────────────────────────────────────────────────────────
 # Homebrew
 # ──────────────────────────────────────────────────────────────────────────────
-if [ -f /home/linuxbrew/.linuxbrew/bin/brew ]; then
-  eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+# A Linux install sets HOMEBREW_PREFIX in .env.local (see .env.example).
+if [ -n "${HOMEBREW_PREFIX:-}" ] && [ -x "$HOMEBREW_PREFIX/bin/brew" ]; then
+  eval "$("$HOMEBREW_PREFIX/bin/brew" shellenv)"
 elif [ -f /opt/homebrew/bin/brew ]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
 elif [ -f /usr/local/bin/brew ]; then
