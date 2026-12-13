@@ -3,7 +3,13 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 nix_dir="${repo_root}/config/nix"
+. "${repo_root}/scripts/lib/local-env.sh"
 host="${1:-$(hostname)}"
+# Host modules are named by role; the local config (.env.local) says which machine is which.
+case "${host}" in
+  "${FLEET_LAPTOP_HOST:-laptop}") host=laptop ;;
+  "${FLEET_DESKTOP_HOST:-desktop}") host=desktop ;;
+esac
 profile="kvn@${host}"
 
 if ! command -v nix >/dev/null 2>&1; then

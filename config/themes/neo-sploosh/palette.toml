@@ -48,4 +48,4 @@ color15 = "#f8f8f8"
 [extras]
 icon_theme = "Palette Forge Neo Sploosh"
 nvim_colorscheme = "tokyonight"
-wallpapers = "/mnt/zer0models/themes/omarchy/neo-sploosh/backgrounds"
+wallpapers = "omarchy/neo-sploosh/backgrounds"

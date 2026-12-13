@@ -47,5 +47,5 @@ color15 = "#f0eaff"
 
 [extras]
 icon_theme = "Yaru-magenta"
-preview = "/mnt/zer0models/themes/omarchy/neon-dusk/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/neon-dusk/backgrounds"
+preview = "omarchy/neon-dusk/preview.png"
+wallpapers = "omarchy/neon-dusk/backgrounds"

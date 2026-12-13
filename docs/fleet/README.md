@@ -585,7 +585,7 @@ installed binary's 8192 MiB default per child. This is not the GPU KV context
 size; context 8192 and two parallel slots remain unchanged.
 
 These bounds are containment, not a reservation or model throughput claim.
-The desktop admission lane's existing 6144 MiB available-RAM reserve, PSI and swap gates
+The existing `desktop-admit` 6144 MiB available-RAM reserve, PSI and swap gates
 remain unchanged for new jobs. No desktop slice or compositor is changed.
 After applying, inspect `systemctl --user show z0-farm-llama.service` for
 `MemoryHigh`, `MemoryMax`, `MemorySwapMax`, `MemoryCurrent`, `MemorySwapCurrent`

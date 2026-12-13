@@ -1,13 +1,15 @@
+# Template: a system unit runs as root, so %h and EnvironmentFile= cannot name the owner.
+# Install the render: scripts/private-overlay render <this file> (fills ${DESKTOP_USER}).
 [Unit]
 Description=Report system service failure of %i to the desktop owner
 OnFailure=
 
 [Service]
 Type=oneshot
-User=kvn
+User=${DESKTOP_USER}
 Environment=XDG_RUNTIME_DIR=/run/user/1000
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
-ExecStart=/home/kvn/.local/bin/service-watch failure %i --scope system
+ExecStart=/home/${DESKTOP_USER}/.local/bin/service-watch failure %i --scope system
 UMask=0077
 Nice=15
 MemoryMax=96M

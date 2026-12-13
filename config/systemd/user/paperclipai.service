@@ -7,10 +7,10 @@ StartLimitBurst=5
 [Service]
 Type=notify
 NotifyAccess=all
-ExecStart="/home/kvn/.local/bin/paperclipai" run --instance "default"
+ExecStart="%h/.local/bin/paperclipai" run --instance "default"
 Environment="PAPERCLIP_SERVICE_MANAGED=1"
 Environment="PAPERCLIP_INSTANCE_ID=default"
-Environment="PAPERCLIP_HOME=/home/kvn/.paperclip"
+Environment="PAPERCLIP_HOME=%h/.paperclip"
 WorkingDirectory=%h
 Restart=always
 RestartSec=5

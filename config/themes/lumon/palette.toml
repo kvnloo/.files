@@ -48,5 +48,5 @@ color15 = "#f2fcff"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "lumon"
-preview = "/mnt/zer0models/themes/omarchy/lumon/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/lumon/backgrounds"
+preview = "omarchy/lumon/preview.png"
+wallpapers = "omarchy/lumon/backgrounds"

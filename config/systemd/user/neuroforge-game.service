@@ -1,13 +1,13 @@
 [Unit]
 Description=Neuroforge loopback game (no GUI)
-ConditionPathIsMountPoint=/mnt/zer0models
+ConditionPathIsMountPoint=%h/.local/share/zer0
 
 [Service]
 Type=simple
-WorkingDirectory=/mnt/zer0models/workspace/zer0/products/neuroforge
-Environment=TMPDIR=/mnt/zer0models/sft-svlm/data/neuroforge/game/tmp
+WorkingDirectory=%h/.local/share/zer0/workspace/zer0/products/neuroforge
+Environment=TMPDIR=%h/.local/share/zer0/sft-svlm/data/neuroforge/game/tmp
 Environment=PORT=5179
-ExecStart=/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY -u SWAYSOCK -u DBUS_SESSION_BUS_ADDRESS -u HYPRLAND_INSTANCE_SIGNATURE /mnt/zer0models/sft-svlm/data/neuroforge/game/runtime/node-26.7.0-linux-x64/bin/node packages/game/server.mjs
+ExecStart=/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY -u SWAYSOCK -u DBUS_SESSION_BUS_ADDRESS -u HYPRLAND_INSTANCE_SIGNATURE %h/.local/share/zer0/sft-svlm/data/neuroforge/game/runtime/node-26.7.0-linux-x64/bin/node packages/game/server.mjs
 Restart=on-failure
 RestartSec=5
 UMask=0077
@@ -15,8 +15,8 @@ LimitCORE=0
 # X2b 2026-11-07 (t_0c86492a): throttle at the old cap (MemoryHigh), hard stop at 1.5x.
 MemoryHigh=768M
 MemoryMax=1152M
-StandardOutput=append:/mnt/zer0models/sft-svlm/data/neuroforge/integration/logs/game.log
-StandardError=append:/mnt/zer0models/sft-svlm/data/neuroforge/integration/logs/game.log
+StandardOutput=append:%h/.local/share/zer0/sft-svlm/data/neuroforge/integration/logs/game.log
+StandardError=append:%h/.local/share/zer0/sft-svlm/data/neuroforge/integration/logs/game.log
 
 [Install]
 WantedBy=default.target

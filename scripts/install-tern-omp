@@ -10,6 +10,11 @@ import os
 from pathlib import Path
 import shutil
 import tempfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+STORAGE = private_overlay.storage_root()
 
 OWNED = ('.local/lib/files-tern-omp/current', '.local/share/tern/omp/state.json',
          '.config/tern/settings.json', '.local/bin/omp', '.local/share/tern/omp/bin/omp')
@@ -117,10 +122,10 @@ def import_release(home: Path, tern: Path, wrapper: Path, apply: bool) -> Path:
     if not wrapper.is_file():
         raise ValueError('missing managed OMP wrapper')
     root = home / '.local/lib/files-tern-omp'
-    if home == Path('/home/kvn'):
-        if not os.path.ismount('/mnt/zer0models'):
+    if home == Path.home():
+        if not os.path.ismount(STORAGE):
             raise ValueError('bulk release storage is not mounted')
-        root = Path('/mnt/zer0models/releases/files-tern-omp')
+        root = STORAGE / 'releases/files-tern-omp'
     release = root / digest
     if not apply:
         print(f'DRY RUN: import Tern OMP {version} sha256={digest}; transfer update ownership to .files')

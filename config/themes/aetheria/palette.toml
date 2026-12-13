@@ -47,5 +47,5 @@ color15 = "#11aeb3"
 
 [extras]
 icon_theme = "Yaru-magenta"
-preview = "/mnt/zer0models/themes/omarchy/aetheria/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/aetheria/backgrounds"
+preview = "omarchy/aetheria/preview.png"
+wallpapers = "omarchy/aetheria/backgrounds"

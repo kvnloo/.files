@@ -47,5 +47,5 @@ color15 = "#dcdfe4"
 
 [extras]
 icon_theme = "Yaru-blue"
-preview = "/mnt/zer0models/themes/omarchy/one-dark/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/one-dark/backgrounds"
+preview = "omarchy/one-dark/preview.png"
+wallpapers = "omarchy/one-dark/backgrounds"

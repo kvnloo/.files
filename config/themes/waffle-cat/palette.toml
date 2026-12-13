@@ -48,5 +48,5 @@ color15 = "#fffaf0"
 [extras]
 icon_theme = "Yaru-yellow"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/waffle-cat/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/waffle-cat/backgrounds"
+preview = "omarchy/waffle-cat/preview.png"
+wallpapers = "omarchy/waffle-cat/backgrounds"

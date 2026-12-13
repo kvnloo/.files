@@ -48,5 +48,5 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/windows-dark-mode/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/windows-dark-mode/backgrounds"
+preview = "omarchy/windows-dark-mode/preview.png"
+wallpapers = "omarchy/windows-dark-mode/backgrounds"

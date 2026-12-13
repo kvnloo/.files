@@ -48,5 +48,5 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru"
 nvim_colorscheme = "vesper"
-preview = "/mnt/zer0models/themes/omarchy/vesper/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/vesper/backgrounds"
+preview = "omarchy/vesper/preview.png"
+wallpapers = "omarchy/vesper/backgrounds"

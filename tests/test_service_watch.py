@@ -1,4 +1,4 @@
-"""Behavioral watcher contracts; execute on MBP, never on the desktop."""
+"""Behavioral watcher contracts; execute on the laptop, never on the desktop."""
 import datetime
 import http.server
 import importlib.util
@@ -350,7 +350,7 @@ class Contracts(unittest.TestCase):
     def test_finite_projection_withholds_every_arbitrary_string(self):
         secrets = ['sk-secret-abcdef', 'Bearer abc.eyJWT.def', 'Cookie: session=SUPERSECRET',
                    'kevin@example.com', '100.64.0.13', 'https://example.test/?token=secret',
-                   '/home/kvn/private/account.json', '123 Main Street', 'Chicago',
+                   '/home/user/private/account.json', '123 Main Street', 'Chicago',
                    '41.8781,-87.6298', 'SERIAL-R5CY93G2WNH', 'account_9123456']
         result = sw.project([sw.event('failed', count=7)], secrets)
         encoded = json.dumps(result)
@@ -657,7 +657,7 @@ class Contracts(unittest.TestCase):
         self.assertEqual([e['code'] for e in events], ['timer_failed', 'invariant_unavailable'])
 
     def test_real_http_request_bodies_and_local_summary_never_leave(self):
-        secret = 'sk-test-secret-0123456789 Bearer eyJwt.private.token Cookie=SECRET kevin@example.com 10.2.3.4 https://a.test/?token=foo /home/kvn/private 123 Main Street Chicago 41.88,-87.63 serial-R5CY93G2WNH'
+        secret = 'sk-test-secret-0123456789 Bearer eyJwt.private.token Cookie=SECRET kevin@example.com 192.0.2.4 https://a.test/?token=foo /home/user/private 123 Main Street Chicago 41.88,-87.63 serial-R5CY93G2WNH'
         captured = []
         decision = {'severity': 'severe', 'cause': 'failed', 'fix': 'Inspect manually', 'evidence': [0], 'confidence': .9}
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -696,7 +696,7 @@ class Contracts(unittest.TestCase):
             self.assertEqual(captured[-1]['path'], '/offhost')
             self.assertNotIn(secret, json.dumps(captured[-1]['body']))
             self.assertNotIn(secret, json.dumps(oauth))
-            for marker in ['sk-test-secret', 'kevin@example.com', '10.2.3.4', 'Main Street', 'Chicago', 'serial-R5']:
+            for marker in ['sk-test-secret', 'kevin@example.com', '192.0.2.4', 'Main Street', 'Chicago', 'serial-R5']:
                 self.assertNotIn(marker, json.dumps(captured[-1]['body']))
                 self.assertNotIn(marker, json.dumps(oauth))
             self.assertNotIn(secret, (self.watch.store.root / 'triage.jsonl').read_text())

@@ -46,5 +46,5 @@ color14 = "#cdeefa"
 color15 = "#ffffff"
 
 [extras]
-preview = "/mnt/zer0models/themes/omarchy/starship/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/starship/backgrounds"
+preview = "omarchy/starship/preview.png"
+wallpapers = "omarchy/starship/backgrounds"

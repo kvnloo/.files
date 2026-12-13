@@ -47,5 +47,5 @@ color15 = "#fdf7f7"
 
 [extras]
 icon_theme = "Yaru-purple"
-preview = "/mnt/zer0models/themes/omarchy/nujabes/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/nujabes/backgrounds"
+preview = "omarchy/nujabes/preview.png"
+wallpapers = "omarchy/nujabes/backgrounds"

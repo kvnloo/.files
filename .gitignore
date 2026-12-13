@@ -77,3 +77,11 @@ config/waybar/scripts/*.so
 # Unified theme manager: wire-step symlinks into the generated directory
 config/noctalia/colorschemes/Unified
 config/dunst/dunstrc.d/50-theme.conf
+
+# --- desktop runtime ---
+# Host copies of system-file templates (etc/fstab.example, *.example.mount).
+config/host/etc/fstab.local
+# service-watch writes OnFailure drop-ins on the host; instance ones (@<pid>, @<id>) are
+# host data, kept in private home hosts/desktop/systemd-user-generated/.
+config/systemd/user/*@?*.service.d/90-service-watch.conf
+*.local.mount

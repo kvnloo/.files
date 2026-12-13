@@ -47,4 +47,4 @@ color15 = "#dae0f7"
 
 [extras]
 icon_theme = "Yaru-purple"
-wallpapers = "/mnt/zer0models/themes/omarchy/lawson-night/backgrounds"
+wallpapers = "omarchy/lawson-night/backgrounds"

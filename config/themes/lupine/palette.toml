@@ -47,5 +47,5 @@ color15 = "#000000"
 
 [extras]
 icon_theme = "Yaru-purple"
-preview = "/mnt/zer0models/themes/omarchy/lupine/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/lupine/backgrounds"
+preview = "omarchy/lupine/preview.png"
+wallpapers = "omarchy/lupine/backgrounds"

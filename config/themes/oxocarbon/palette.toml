@@ -48,5 +48,5 @@ color15 = "#08bdba"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "oxocarbon"
-preview = "/mnt/zer0models/themes/omarchy/oxocarbon/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/oxocarbon/backgrounds"
+preview = "omarchy/oxocarbon/preview.png"
+wallpapers = "omarchy/oxocarbon/backgrounds"

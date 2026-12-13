@@ -47,5 +47,5 @@ color15 = "#eaeaea"
 
 [extras]
 icon_theme = "Yaru-red"
-preview = "/mnt/zer0models/themes/omarchy/crimson-gold/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/crimson-gold/backgrounds"
+preview = "omarchy/crimson-gold/preview.png"
+wallpapers = "omarchy/crimson-gold/backgrounds"

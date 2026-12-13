@@ -46,4 +46,4 @@ color14 = "#ffb000"
 color15 = "#ffcc00"
 
 [extras]
-wallpapers = "/mnt/zer0models/themes/omarchy/retropc/backgrounds"
+wallpapers = "omarchy/retropc/backgrounds"

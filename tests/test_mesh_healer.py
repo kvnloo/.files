@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def load(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))
     monkeypatch.setenv("MESH_HEALER_DIR", str(tmp_path / "out"))
+    monkeypatch.setenv("FLEET_DESKTOP_HOST", "desktop")
     loader = importlib.machinery.SourceFileLoader("mesh_healer", str(ROOT / "scripts/mesh-healer"))
     spec = importlib.util.spec_from_loader("mesh_healer", loader)
     mod = importlib.util.module_from_spec(spec)
@@ -63,7 +64,7 @@ def test_measure_unknown_is_none_not_zero(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "sh", lambda *a, **k: (1, ""))
     s = {x["name"]: x for x in m.measure()["slos"]}
     assert s["capacity_snapshot_fresh"]["met"] is False
-    assert s["groot_mem_available_gb"]["value"] is None and s["groot_mem_available_gb"]["met"] is None
+    assert s["desktop_mem_available_gb"]["value"] is None and s["desktop_mem_available_gb"]["met"] is None
     assert s["kueue_pending_over_30m"]["value"] is None
     assert s["phone_keep_revert_share"]["value"] is None
 
@@ -71,17 +72,17 @@ def test_measure_unknown_is_none_not_zero(tmp_path, monkeypatch):
 def test_measure_reads_snapshot_and_ledger(tmp_path, monkeypatch):
     m = load(tmp_path, monkeypatch)
     snap = tmp_path / "snap.json"
-    snap.write_text(json.dumps({"generated_at": time.time(), "hosts": [{"label": "groot", "resources": {
+    snap.write_text(json.dumps({"generated_at": time.time(), "hosts": [{"label": "desktop", "resources": {
         "ram_available_bytes": 1 * 2**30, "gpus": [{"memory_total_bytes": 100, "memory_free_bytes": 20,
                                                      "utilization_pct": 0.0, "name": "g"}]}}]}))
     led = tmp_path / "l.jsonl"
     led.write_text("\n".join(json.dumps({"device": d, "decision": x}) for d, x in
-                             [("s25", "KEEP"), ("s22", "NOISE"), ("tab", "REVERT"), ("groot-gpu", "NOISE")]))
+                             [("s25", "KEEP"), ("s22", "NOISE"), ("tab", "REVERT"), ("desktop-gpu", "NOISE")]))
     monkeypatch.setattr(m, "SNAPSHOT", snap)
     monkeypatch.setattr(m, "LEDGER", led)
     monkeypatch.setattr(m, "sh", lambda *a, **k: (1, ""))
     s = {x["name"]: x for x in m.measure()["slos"]}
-    assert s["groot_mem_available_gb"]["met"] is False
+    assert s["desktop_mem_available_gb"]["met"] is False
     assert s["gpu_busy_when_vram_held"]["met"] is False
     assert s["phone_keep_revert_share"]["value"] == round(2 / 3, 3)
 

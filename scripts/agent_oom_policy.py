@@ -21,7 +21,7 @@ BATCH       Processes of background maintenance units (BATCH_UNIT). They are kil
 
 Scores bias the kernel; they do not guarantee survival during global OOM, zone
 exhaustion, or cgroup limits. Proactive relief below targets only known tools and
-batch work. FLOOR_ADJ 100 is the inherited unprivileged floor on groot; failed
+batch work. FLOOR_ADJ 100 is the inherited unprivileged floor on the desktop; failed
 lowering is reported, not silently treated as protection.
 
 Scores only move one way: protected processes are lowered, the others raised. A child
@@ -52,7 +52,7 @@ BATCH_ADJ = 900
 # idle IO: z0int-loop-tick.service.d/40-relief-exempt.conf).
 # artifact-leases is absent too (2026-11-17, t_fc6ab9d4): its 10-30 MB report was the
 # first kill of a global OOM at adj 900, freed nothing and failed the unit (cf. TOOLING).
-# z0int-choice-<hash> likewise (2026-11-17, t_d7be963b): its 8-12 MB dispatch/groot-admit
+# z0int-choice-<hash> likewise (2026-11-17, t_d7be963b): its 8-12 MB dispatch/desktop-admit
 # waiters were the first 6 kills and lost up to 1.5 h of queued admission; size picks the
 # admitted measure child anyway.
 BATCH_UNIT = re.compile(r'^(agentsview-sync|ctx-import|worktree-reaper|z0-state-packet'

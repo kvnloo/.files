@@ -1,11 +1,11 @@
 # Interactive desktop admission
 
-CPU-only builds, tests, renders and encodes belong on MBP or a worker-only Kueue flavor. Unsafe/unavailable workers return 75 or remain queued; they do not authorize a groot fallback. A `render` label is not proof of GPU use.
+CPU-only builds, tests, renders and encodes belong on the laptop or a worker-only Kueue flavor. Unsafe/unavailable workers return 75 or remain queued; they do not authorize a the desktop fallback. A `render` label is not proof of GPU use.
 
 ## Installed seams
 
-- `fleet run` checks persisted pause state even for `--node`; fresh thermal/health/memory admission happens before transfer and again on MBP after transfer. Missing/nonfinite thermal readings fail closed. The fleet health timer closes `z0.dev/cpu-admit` on the first unsafe sample, independent of cordon strike hysteresis.
-- `factory` and `lanes` have only `node-mbp` CPU placement. Its flavor requires `z0.dev/cpu-admit=true`. `45-interactive-cpu-placement.yaml` denies unpinned/groot CPU-heavy pods in factory/lanes/z0. Real NVIDIA resource allocation permits GPU placement on groot with explicit bounded CPU and memory. A <=200m/64Mi one-container infrastructure exception preserves the existing gateway.
+- `fleet run` checks persisted pause state even for `--node`; fresh thermal/health/memory admission happens before transfer and again on the laptop after transfer. Missing/nonfinite thermal readings fail closed. The fleet health timer closes `z0.dev/cpu-admit` on the first unsafe sample, independent of cordon strike hysteresis.
+- `factory` and `lanes` have only `node-mbp` CPU placement. Its flavor requires `z0.dev/cpu-admit=true`. `45-interactive-cpu-placement.yaml` denies unpinned or desktop-pinned CPU-heavy pods in factory/lanes/z0. Real NVIDIA resource allocation permits GPU placement on the desktop with explicit bounded CPU and memory. A <=200m/64Mi one-container infrastructure exception preserves the existing gateway.
 - `hermes-worker-.scope.d` is a systemd dashed-prefix drop-in for future tool scopes. It does NOT match Hermes gateway/core services. Workers enter `agent.slice` at launch, inheriting limits before children execute. The classifier is recovery for recognized agent descendants, not the primary admission path; desktop/browser/audio and CLI control roots are excluded.
 - `/dev/sdb` is an SSD. Agent IO has no `io.max` bandwidth cap, because an 8/4 MB/s cap stalled every agent tool and MCP server. Memory uses only hard `MemoryMax` limits, because `MemoryHigh` throttling livelocks over-budget jobs. Tool scopes carry `RuntimeMaxSec=8h`, so forgotten background jobs are reaped.
 - `z0-worker-supervision` keeps its existing timer. Operational mode reads a primary-key-bounded message window, performs no repository discovery/status scans, and carries older unresolved evidence as explicit holds. Full replay remains an on-demand operation. This is bounded replay, not a fully incremental historical index.
@@ -15,7 +15,7 @@ CPU-only builds, tests, renders and encodes belong on MBP or a worker-only Kueue
 Run from the intended isolated integration tree; the installer symlinks exact owned files and backs up replaced targets. It does not merge, push, restart the gateway/compositor/k3s, or install ctx's staged restart configuration.
 
 ```sh
-python3 scripts/install-desktop-admission --apply --receipts /mnt/zer0models/workspace/zer0/data/operations/desktop-lag/20261022
+python3 scripts/install-desktop-admission --apply --receipts $ZER0_STORAGE_ROOT/workspace/zer0/data/operations/desktop-lag/20261022
 KUBECONFIG=$HOME/.kube/k3s.yaml kubectl apply -f config/k3s/manifests/45-interactive-cpu-placement.yaml
 KUBECONFIG=$HOME/.kube/k3s.yaml kubectl apply -f config/k3s/kueue/queues.yaml
 python3 scripts/verify-desktop-admission
@@ -28,16 +28,16 @@ The placement binding covers every namespace selectable by the configured
 ClusterQueues: `factory`, `lanes`, `fleet-mbp`, and `z0`. The z0 `cpu` flavor
 deliberately has no node labels so its CPU quota can accompany the GPU flavor;
 it does not bypass pod admission. The verifier exercises all seven placement
-cases in each namespace plus full MBP lane acceptance and GPU/nodeName bypass
+cases in each namespace plus full the laptop lane acceptance and GPU/nodeName bypass
 rejection (30 server dry runs). The trusted
 `fleet-mbp` namespace retains its Kueue-owned 4-CPU/10441814016-byte budget only
-when explicitly selecting MBP; groot's per-container limits remain unchanged.
+when explicitly selecting the laptop; the desktop's per-container limits remain unchanged.
 Factory's GPU case is denied by its zero-GPU ResourceQuota. Keep queue namespace
 selectors and this binding aligned when adding queues.
 
 ## Canonical film continuation
 
-`fleet-fframes-delivery --out NEW_DIRECTORY --wait 0` uses the canonical script and exact picture/soundtrack input files. It extends existing `fleet-build` with exact `--input FILE:RELATIVE_PATH`, retains the remote job with `--keep`, and fetches only final encodes/logs. It refuses to overwrite the paused source artifact tree. Direct canonical `deliver_v2.py encode` fails with 75 on groot; MBP execution must prove an effective fleet scope CPU/memory ceiling. Genuine GPU film rendering remains local within the agent envelope.
+`fleet-fframes-delivery --out NEW_DIRECTORY --wait 0` uses the canonical script and exact picture/soundtrack input files. It extends existing `fleet-build` with exact `--input FILE:RELATIVE_PATH`, retains the remote job with `--keep`, and fetches only final encodes/logs. It refuses to overwrite the paused source artifact tree. Direct canonical `deliver_v2.py encode` fails with 75 on the desktop; laptop execution must prove an effective fleet scope CPU/memory ceiling. Genuine GPU film rendering remains local within the agent envelope.
 
 Do not resume an old in-memory delivery parent locally: its imported functions predate the guard. Coordinate the original task owner, preserve partial files, and use a new remote output directory. A transport failure after source transfer can leave a retained partial job; inspect its exact ID before retrying. Do not blindly replay a job that already received an ID.
 
@@ -69,7 +69,7 @@ by this policy: ctx 2.2.8 already defaults to one preparation worker. Its
 
 ## Report-only host drift
 
-`config/host/groot.toml` inventories managed live paths and tracked sources.
+`config/host/desktop.example.toml` inventories managed live paths and tracked sources.
 `scripts/host-drift` prints JSON on stdout and a short summary on stderr:
 exit 0 is clean, 1 is observed drift, and 2 means at least one observation is
 unknown (observed drift remains in the report). No outcome authorizes repair.
@@ -116,7 +116,7 @@ ServiceWatch records finite drift/unknown counts through its existing one-hour
 incident dedupe, six-hour notification dedupe and five-notifications/hour ceiling;
 inspect the local JSON for exact paths.
 No watched desktop, gateway or agent service is restarted.
-The installer also links the tracked, stamped `config/host/z0-guard-state.json`
+The installer also links the tracked, stamped `config/host/z0-guard-state.example.json`
 to the default guard inventory. Its `host_drift` binding enables law I against
 this receipt; code activation is separate from the live z0intelligence service.
 The same installer stamps ServiceWatch's heartbeat/failure helper and units.
@@ -143,13 +143,13 @@ the real unit cgroup's `io.latency`, not a nonexistent scalar systemctl property
 External observations share a 120-second deadline; exhausted observations are
 unknown instead of monopolizing the reporting timer.
 Stamp provenance follows enablement symlink chains into the content-addressed
-home library or the approved physical `/mnt/zer0models/releases/files-live`
+home library or the approved physical `$ZER0_STORAGE_ROOT/releases/files-live`
 root; mutable checkout targets remain drift. Generated declarations require
 `install="generated"` and a tracked offline `generator="scripts/NAME --render UNIT"`.
 Rendered bytes are compared to live bytes; missing or failing generators are
 unknown, never an exemption. The stamped closure includes the generator source.
 Dedicated Git-stamped installers declare `stamp_name` per managed path. The
-checker requires `/mnt/zer0models/releases/NAME/FULL_GIT_SHA/SOURCE`, a matching
+checker requires `$ZER0_STORAGE_ROOT/releases/NAME/FULL_GIT_SHA/SOURCE`, a matching
 `.deployment-stamp.json` name/revision, and exact tracked source bytes. Merely
 having a forty-character directory is not provenance. The policy identity unit
 installer uses this layout instead of flattening unit files into an unstamped
@@ -210,15 +210,15 @@ Hermes source patch, checkpoint active sessions, perform its owned gateway resta
 and re-run the actual foreground terminal cgroup probe before declaring all future
 launches protected. Do not throttle the gateway/core to hide that activation gap.
 
-## Groot system-layer audit and staged installation (2026-10-24)
+## The desktop system-layer audit and staged installation (2026-10-24)
 
-`config/host/groot.toml` is the managed-path contract. Root configuration lives
+`config/host/desktop.example.toml` is the managed-path contract. Root configuration lives
 under `config/host/etc/`; `scripts/apply-host-system` is dry-run by default.
 The system stage copies exact tracked bytes, backs up replaced files/symlinks
 with a receipt under `/var/backups/files-host/`, and retires the five obsolete
 sysctl `.conf` files plus two duplicate local I/O-scheduler rules. The inactive
 `.pre-migration` sysctl backup is evidence, not an active policy file.
-The retired latency/swap and groot-memory installer entry points are removed.
+The retired latency/swap and desktop-memory installer entry points are removed.
 The performance installer delegates system policy rather than writing a second
 VM/scheduler policy. No desktop, terminal, gateway, k3s or zram restart occurs.
 Only earlyoom and systemd-journald are restarted by `--apply`, each only when
@@ -248,7 +248,7 @@ Effective-file order is lexical basename across sysctl.d directories, with
 `/etc` replacing same-basename vendor files. `99-custom` sets swappiness180,
 ratios10/5; `99-performance-tuning` replaces them with150,20/10, overcommit1
 and unsupported CFS writes; `99-z-memory-latency` replaces swappiness150,
-watermark125, overcommit0 and bytes; `99-zz-groot-memory` finally replaces
+watermark125, overcommit0 and bytes; `99-zz-desktop-memory` finally replaces
 swappiness180, watermark200 and bytes. That predicts byte caps on reload, but
 the measured runtime was ratios20/10: file order alone does not prove runtime.
 `50-cursor.conf` contains only comments. `30-zram.rules` intentionally retains
@@ -346,7 +346,7 @@ app-t3code-agents19.36, kubepods19.36, telemetry2.441, Docker2+0.5,
 neuroforge0.75+0.75+0.125, dash0.75, service-watch0.25, ghcache0.25,
 identity-warm0.25, earlyoom0.0488 and polkit0.03125GiB. Nested capped
 scopes/pods are excluded from that sum; the audit's own transient scope is
-excluded. See `config/host/groot-audit-20261024.json` for bytes and paths.
+excluded. See the desktop audit (private home `hosts/desktop/evidence/`) for bytes and paths.
 `system.slice`,
 background.slice, app.slice, session.slice, t3code, noctalia-shell, hermes-web
 and browser/desktop workloads remain unbounded. Global kernel OOM can still
@@ -364,7 +364,7 @@ not implement that migration or falsely mark mixed scopes killable.
 ### Unified reclaim reserve and victim-selection layers
 
 The single measured budget table is
-`config/host/groot-audit-20261024.json` → `host_memory_budget.groups`:
+the desktop audit (private home `hosts/desktop/evidence/`) → `host_memory_budget.groups`:
 per group, lifetime `MemoryPeak`, current cap, proposed/retained cap and basis.
 Do not add hierarchical peaks as simultaneous demand. Session lifetime peak
 was6,346,428,416 bytes (5.91GiB). The measured-peak-plus-margin choice is
@@ -460,7 +460,7 @@ or relief is too late. No minimum reclaim success is asserted from a request alo
 
 Packaged `00-journal-size.conf` limited the whole journal to50MiB; measured
 usage43.5MiB and missing same-day incident records justify a host override.
-Tracked `50-groot-retention.conf` sets SystemMaxUse=1G, SystemKeepFree=2G and
+Tracked `50-desktop-retention.conf` sets SystemMaxUse=1G, SystemKeepFree=2G and
 MaxRetentionSec=30day. One GiB is below1% of the132GiB root filesystem.
 The storage policy targets20GiB root free upstream; the smaller2GiB journald
 floor avoids discarding debugging history prematurely during an incident.
@@ -473,7 +473,7 @@ No bulk-disk journal mount or data migration is introduced.
 `journalctl --disk-usage` and `systemd-analyze cat-config systemd/journald.conf`
 for verification. The latter must show the later host file with1G/2G/30day.
 There is **no** manual journal vacuum operation and no journal deletion.
-## Groot user-layer configuration audit (2026-10-25 UTC)
+## The desktop user-layer configuration audit (2026-10-25 UTC)
 
 `scripts/inventory-host-user` is a read-only, bounded inventory of configured
 units/drop-ins, enabled links/timers, lingering, manager overrides, environment
@@ -485,10 +485,10 @@ slices. These are time-bounded counts, not a claim that every service is healthy
 Linger was enabled. `user@1000.service` used packaged delegate/login-barrier
 drop-ins; no local user manager configuration drop-in was present.
 
-`config/host/groot.toml` records kept declarations and their installer. Existing
+`config/host/desktop.example.toml` records kept declarations and their installer. Existing
 activation is preserved, including inactive services and timers: adoption does
 not approve their historical purpose or start them. Native `.local/bin` binaries
-remain application-managed; `config/host/user-executables.json` records observed
+remain application-managed; the user-executables inventory (private home `hosts/desktop/evidence/`) records observed
 hashes/paths, not reproducible binary builds. Stamped helpers include their local
 import/config closure. Dunst's existing `/dev/null` mask is preserved.
 

@@ -48,5 +48,5 @@ color15 = "#e3e6ee"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/event-horizon/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/event-horizon/backgrounds"
+preview = "omarchy/event-horizon/preview.png"
+wallpapers = "omarchy/event-horizon/backgrounds"

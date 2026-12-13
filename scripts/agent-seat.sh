@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Switch between Hyprland (daily) and a full Sway session (agent canvas).
-# Sway takes every connected output — 1 on MBP, 2 on node 0 — nothing hardcoded.
+# Sway takes every connected output — 1 on the laptop, 2 on node 0 — nothing hardcoded.
 set -euo pipefail
 
 runtime=${XDG_RUNTIME_DIR:-/tmp}/agent-seat

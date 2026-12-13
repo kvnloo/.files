@@ -48,5 +48,5 @@ color15 = "#f6f1dd"
 [extras]
 icon_theme = "Yaru-yellow"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/blackgold/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/blackgold/backgrounds"
+preview = "omarchy/blackgold/preview.png"
+wallpapers = "omarchy/blackgold/backgrounds"

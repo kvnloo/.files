@@ -47,4 +47,4 @@ color15 = "#f17e97"
 
 [extras]
 nvim_colorscheme = "pixel"
-wallpapers = "/mnt/zer0models/themes/omarchy/pink-blood-omarchy/backgrounds"
+wallpapers = "omarchy/pink-blood-omarchy/backgrounds"

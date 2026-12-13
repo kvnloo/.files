@@ -9,7 +9,11 @@ import shutil
 import subprocess
 import shlex
 import tempfile
+import sys
 import tomllib
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
 
 CLOSURE = ('scripts/host-drift', 'scripts/service-watch.py', 'scripts/dash-log-watch.py',
            'scripts/dash-log-watch-model.py', 'scripts/service-watch-confirm.ts',
@@ -17,12 +21,12 @@ CLOSURE = ('scripts/host-drift', 'scripts/service-watch.py', 'scripts/dash-log-w
            'config/systemd/user/host-drift.service', 'config/systemd/user/host-drift.timer',
            'config/systemd/user/service-watch-failure@.service',
            'config/systemd/user/service-watch-heartbeat.service',
-           'config/host/groot.toml', 'config/host/z0-guard-state.json')
+           private_overlay.HOST_MANIFEST, 'config/host/z0-guard-state.example.json')
 
 
 def install(source, home, apply):
     tracked = set(subprocess.check_output(['git', '-C', str(source), 'ls-files'], text=True).splitlines())
-    manifest = tomllib.loads((source / 'config/host/groot.toml').read_text())
+    manifest = tomllib.loads(private_overlay.host_manifest(source).read_text())
     names = set(CLOSURE)
     names.update(row['source'] for scope in ('system', 'user') for row in manifest.get(scope, []))
     for scope in ('system', 'user'):
@@ -38,6 +42,12 @@ def install(source, home, apply):
             raise ValueError(f'not a tracked source: {name}')
         path = source / name
         payload[name] = (path.read_bytes(), path.stat().st_mode & 0o777)
+    # The gitignored <name>.local.<ext> beside a tracked example is this host's real copy
+    # (manifest, fstab, guard state); the release carries it so host-drift reads the same.
+    for name in sorted(names):
+        local = private_overlay.local_copy(source / name)
+        if local != source / name:
+            payload[str(local.relative_to(source))] = (local.read_bytes(), local.stat().st_mode & 0o777)
     payload['tracked-files.json'] = (json.dumps(sorted(names)).encode(), 0o644)
     digest = hashlib.sha256()
     for name, (data, mode) in sorted(payload.items()):
@@ -67,7 +77,7 @@ def install(source, home, apply):
             raise ValueError(f'stamp mismatch: {path}')
     links = {home / '.local/bin/host-drift': release / 'scripts/host-drift',
              home / '.local/bin/service-watch': release / 'scripts/service-watch.py',
-             home / '.config/z0-guard/state.json': release / 'config/host/z0-guard-state.json',
+             home / '.config/z0-guard/state.json': private_overlay.local_copy(release / 'config/host/z0-guard-state.example.json'),
              base / 'current': release}
     for unit in ('host-drift.service', 'host-drift.timer', 'service-watch-failure@.service',
                  'service-watch-heartbeat.service'):

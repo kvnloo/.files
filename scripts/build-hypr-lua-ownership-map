@@ -52,10 +52,19 @@ OWNER_BY_API = {
 def expand(raw: str) -> Path:
     path = os.path.expandvars(os.path.expanduser(raw.strip()))
     resolved = Path(path)
-    prefix = "/home/kvn/workspace/.files/"
+    prefix = f"{Path.home()}/workspace/.files/"
     if not resolved.exists() and path.startswith(prefix):
         resolved = ROOT / path[len(prefix) :]
     return resolved
+
+
+def display_path(path: Path) -> str:
+    """A path as the committed map records it: repo-relative, else ~/..., never a machine path."""
+    if path.is_relative_to(ROOT):
+        return str(path.relative_to(ROOT))
+    if path.is_relative_to(Path.home()):
+        return f"~/{path.relative_to(Path.home())}"
+    return str(path)
 
 
 def split_comment(raw: str) -> tuple[str, str | None]:
@@ -66,11 +75,13 @@ def split_comment(raw: str) -> tuple[str, str | None]:
 
 
 def display_file(path: Path) -> str:
-    real = path.resolve()
-    try:
-        return str(real.relative_to(ROOT))
-    except ValueError:
-        return str(real)
+    # Inside the repo (by either checkout path), keep the in-repo name even when it is a
+    # symlink to storage elsewhere.
+    absolute = path.absolute()
+    for base in (ROOT, Path.home() / "workspace/.files"):
+        if absolute.is_relative_to(base):
+            return str(absolute.relative_to(base))
+    return display_path(path.resolve())
 
 
 def file_kind(path: Path) -> str:
@@ -192,7 +203,7 @@ def walk_hyprlang(entry: Path) -> tuple[list[dict], list[dict], list[dict], list
                     {
                         "from": rel,
                         "line": number,
-                        "path": str(target),
+                        "path": display_path(target),
                         "exists": target.exists(),
                         "lua_api": api,
                     }
@@ -244,7 +255,7 @@ def build() -> dict:
     bridges = scan_runtime_bridges()
     generated = [
         {
-            "path": str(MONITORS_CONF),
+            "path": display_path(MONITORS_CONF),
             "lua_api": "generated Lua artifact",
             "note": "Noctalia/persist-monitor-layout generated; not sourced by live hyprland.conf; do not hand-edit",
             "active_source": False,
@@ -252,7 +263,7 @@ def build() -> dict:
     ]
     return {
         "hyprland_version_target": "0.56.1",
-        "live_config": str(LIVE_LINK),
+        "live_config": display_path(LIVE_LINK),
         "live_target": str(entry),
         "entry": display_file(entry),
         "sourced_files": sourced,

@@ -47,5 +47,5 @@ color15 = "#d0f0d7"
 
 [extras]
 icon_theme = "Yaru-olive"
-preview = "/mnt/zer0models/themes/omarchy/forest-green/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/forest-green/backgrounds"
+preview = "omarchy/forest-green/preview.png"
+wallpapers = "omarchy/forest-green/backgrounds"

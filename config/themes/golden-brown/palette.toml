@@ -48,5 +48,5 @@ color15 = "#231b0e"
 [extras]
 icon_theme = "Yaru-wartybrown"
 nvim_colorscheme = "charcoal"
-preview = "/mnt/zer0models/themes/omarchy/golden-brown/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/golden-brown/backgrounds"
+preview = "omarchy/golden-brown/preview.png"
+wallpapers = "omarchy/golden-brown/backgrounds"

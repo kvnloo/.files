@@ -11,7 +11,7 @@ discover = true
 backup_required = true
 path_hints = [
   "/workspace/hermes-home/profiles/chiefstaff",
-  "/home/kvn/.hermes/profiles/chiefstaff",
+  "~/.hermes/profiles/chiefstaff",
 ]
 verify = ["sqlite-quick-check", "hermes-profile-doctor"]
 notes = "Mutable Hermes profile state, including state.db and profile memory."
@@ -23,7 +23,7 @@ discover = true
 backup_required = true
 path_hints = [
   "/workspace/hermes-home/kanban",
-  "/home/kvn/.hermes/kanban",
+  "~/.hermes/kanban",
 ]
 verify = ["path-exists", "sqlite-quick-check"]
 notes = "Kanban boards/workspaces and their local databases."
@@ -33,7 +33,7 @@ id = "dirty-git-state"
 class = "P0"
 discover = true
 backup_required = true
-path_hints = ["/workspace", "/home/kvn/workspace"]
+path_hints = ["/workspace", "~/workspace"]
 verify = ["git-status-audit"]
 notes = "Only unpushed commits, dirty worktrees, and unique untracked files; normal cloned repositories are reproducible."
 
@@ -42,6 +42,6 @@ id = "model-caches"
 class = "R"
 discover = true
 backup_required = false
-path_hints = ["/mnt/zer0models", "~/.cache/huggingface"]
+path_hints = ["$ZER0_STORAGE_ROOT", "~/.cache/huggingface"]
 verify = ["n/a"]
 notes = "Reproducible/downloadable unless live import proves a unique artifact exists."

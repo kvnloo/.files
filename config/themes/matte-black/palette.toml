@@ -48,5 +48,5 @@ color15 = "#bebebe"
 [extras]
 icon_theme = "Yaru-red"
 nvim_colorscheme = "matteblack"
-preview = "/mnt/zer0models/themes/omarchy/matte-black/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/matte-black/backgrounds"
+preview = "omarchy/matte-black/preview.png"
+wallpapers = "omarchy/matte-black/backgrounds"

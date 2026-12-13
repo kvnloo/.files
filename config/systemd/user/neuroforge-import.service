@@ -1,12 +1,12 @@
 [Unit]
 Description=Neuroforge bounded local analytics import (single writer)
-ConditionPathIsMountPoint=/mnt/zer0models
-ConditionPathIsDirectory=/mnt/zer0models/sft-svlm/data/telemetry/activity/state/analytics
+ConditionPathIsMountPoint=%h/.local/share/zer0
+ConditionPathIsDirectory=%h/.local/share/zer0/sft-svlm/data/telemetry/activity/state/analytics
 
 [Service]
 Type=oneshot
-WorkingDirectory=/mnt/zer0models/sft-svlm/data/telemetry/activity/runtime
-ExecStart=/mnt/zer0models/sft-svlm/data/telemetry/activity/runtime/.venv/bin/python /mnt/zer0models/sft-svlm/data/telemetry/activity/runtime/nf_runtime.py tick
+WorkingDirectory=%h/.local/share/zer0/sft-svlm/data/telemetry/activity/runtime
+ExecStart=%h/.local/share/zer0/sft-svlm/data/telemetry/activity/runtime/.venv/bin/python %h/.local/share/zer0/sft-svlm/data/telemetry/activity/runtime/nf_runtime.py tick
 TimeoutStartSec=120
 UMask=0077
 LimitCORE=0
@@ -17,7 +17,7 @@ MemoryMax=768M
 NoNewPrivileges=true
 PrivateTmp=true
 RestrictAddressFamilies=AF_UNIX AF_INET
-Environment=TMPDIR=/mnt/zer0models/sft-svlm/data/neuroforge/lanes/c/tmp
-StandardOutput=append:/mnt/zer0models/sft-svlm/data/neuroforge/lanes/c/importer.log
+Environment=TMPDIR=%h/.local/share/zer0/sft-svlm/data/neuroforge/lanes/c/tmp
+StandardOutput=append:%h/.local/share/zer0/sft-svlm/data/neuroforge/lanes/c/importer.log
 StandardError=inherit
 SuccessExitStatus=75

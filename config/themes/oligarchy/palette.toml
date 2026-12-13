@@ -47,5 +47,5 @@ color15 = "#f7fbff"
 
 [extras]
 icon_theme = "Yaru-prussiangreen"
-preview = "/mnt/zer0models/themes/omarchy/oligarchy/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/oligarchy/backgrounds"
+preview = "omarchy/oligarchy/preview.png"
+wallpapers = "omarchy/oligarchy/backgrounds"

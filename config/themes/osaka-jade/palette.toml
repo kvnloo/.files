@@ -48,5 +48,5 @@ color15 = "#f7e8b2"
 [extras]
 icon_theme = "Yaru-sage"
 nvim_colorscheme = "bamboo"
-preview = "/mnt/zer0models/themes/omarchy/osaka-jade/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/osaka-jade/backgrounds"
+preview = "omarchy/osaka-jade/preview.png"
+wallpapers = "omarchy/osaka-jade/backgrounds"

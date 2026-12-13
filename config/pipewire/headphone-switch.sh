@@ -14,7 +14,7 @@
 # Show status:
 #   headphone-switch.sh              # show current config
 
-AUTOEQ_DIR="/home/kvn/workspace/.files/config/autoeq"
+AUTOEQ_DIR="$HOME/workspace/.files/config/autoeq"
 
 set_sink() {
     local pattern="$1" label="$2"

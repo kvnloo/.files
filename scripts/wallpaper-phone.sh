@@ -9,7 +9,10 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/phone-setup/env ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/phone-setup/env"
 LIST=${LIVE_LIST:-$ROOT/config/wallpapers/live.json}; [[ -r $LIST ]] || LIST=$ROOT/config/wallpapers/live.json
 SERIAL=${1:?adb serial}; shift
-STORE=${WE_MPKG_STORE:-$(jq -r .mobile_store "$LIST")}; WS=${WE_WORKSHOP_DIR:-$(jq -r .workshop_dir "$LIST")}
+# mobile_store is relative to ZER0_STORAGE_ROOT (local config) unless absolute.
+. "$ROOT/scripts/lib/local-env.sh"
+STORE=${WE_MPKG_STORE:-$(jq -r .mobile_store "$LIST")}; [[ $STORE = /* ]] || STORE=${ZER0_STORAGE_ROOT:-$HOME/.local/share/zer0}/$STORE
+WS=${WE_WORKSHOP_DIR:-$(jq -r .workshop_dir "$LIST")}
 IDS=("$@"); [[ ${#IDS[@]} -gt 0 ]] || mapfile -t IDS < <(jq -r '.wallpapers[].workshop_id' "$LIST")
 mkdir -p "$STORE"
 for id in "${IDS[@]}"; do

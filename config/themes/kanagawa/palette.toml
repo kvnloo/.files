@@ -48,5 +48,5 @@ color15 = "#dcd7ba"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "kanagawa"
-preview = "/mnt/zer0models/themes/omarchy/kanagawa/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/kanagawa/backgrounds"
+preview = "omarchy/kanagawa/preview.png"
+wallpapers = "omarchy/kanagawa/backgrounds"

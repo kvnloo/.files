@@ -48,5 +48,5 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "cobalt2"
-preview = "/mnt/zer0models/themes/omarchy/cobalt2/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/cobalt2/backgrounds"
+preview = "omarchy/cobalt2/preview.png"
+wallpapers = "omarchy/cobalt2/backgrounds"

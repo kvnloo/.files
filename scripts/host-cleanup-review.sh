@@ -17,7 +17,10 @@ for a in "$@"; do
   esac
 done
 
-MASTER=/mnt/zer0models/z0-wt/z0intelligence   # reported against only, never modified
+# Stamped copies may ship without lib/; then ZER0_STORAGE_ROOT comes from environment.d.
+lib=$(dirname "$(readlink -f "$0")")/lib/local-env.sh; [ -r "$lib" ] && . "$lib"
+Z=${ZER0_STORAGE_ROOT:-$HOME/.local/share/zer0}
+MASTER=$Z/z0-wt/z0intelligence   # reported against only, never modified
 KCTX=kind-hermes-lab NS=hermes-lab DEPLOY=z0intelligence-executor
 
 mode() { ((APPLY)) && echo APPLY || echo DRY-RUN; }

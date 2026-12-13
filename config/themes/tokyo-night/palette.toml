@@ -48,5 +48,5 @@ color15 = "#c0caf5"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "tokyonight-night"
-preview = "/mnt/zer0models/themes/omarchy/tokyo-night/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/tokyo-night/backgrounds"
+preview = "omarchy/tokyo-night/preview.png"
+wallpapers = "omarchy/tokyo-night/backgrounds"

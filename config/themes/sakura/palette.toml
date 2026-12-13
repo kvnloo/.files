@@ -47,5 +47,5 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-red"
-preview = "/mnt/zer0models/themes/omarchy/sakura/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/sakura/backgrounds"
+preview = "omarchy/sakura/preview.png"
+wallpapers = "omarchy/sakura/backgrounds"

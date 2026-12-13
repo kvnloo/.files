@@ -4,7 +4,10 @@ case "${1:-}" in ''|--activate) ;; *) echo "Usage: $0 [--activate]" >&2; exit 2 
 repo=$(dirname "$(dirname "$(readlink -f "$0")")")
 sha=$(git -C "$repo" rev-parse HEAD)
 name=z0int-model-identity-units
-base="/mnt/zer0models/releases/$name"
+# Stamped copies may ship without lib/; then ZER0_STORAGE_ROOT comes from environment.d.
+lib=$(dirname "$(readlink -f "$0")")/lib/local-env.sh; [ -r "$lib" ] && . "$lib"
+Z=${ZER0_STORAGE_ROOT:-$HOME/.local/share/zer0}
+base="$Z/releases/$name"
 dest="$base/$sha"
 mkdir -p "$base" "$HOME/.local/lib/$name" "$HOME/.config/systemd/user"
 if [[ ! -e "$dest" ]]; then

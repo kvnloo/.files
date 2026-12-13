@@ -48,5 +48,5 @@ color15 = "#765e5b"
 [extras]
 icon_theme = "Yaru-yellow"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/venice-from-above-omarchy/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/venice-from-above-omarchy/backgrounds"
+preview = "omarchy/venice-from-above-omarchy/preview.png"
+wallpapers = "omarchy/venice-from-above-omarchy/backgrounds"

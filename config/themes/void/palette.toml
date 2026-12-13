@@ -48,4 +48,4 @@ color15 = "#c3aaf0"
 [extras]
 icon_theme = "Yaru-purple"
 nvim_colorscheme = "catppuccin"
-wallpapers = "/mnt/zer0models/themes/omarchy/void/backgrounds"
+wallpapers = "omarchy/void/backgrounds"

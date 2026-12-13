@@ -16,8 +16,13 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
+import sys
 
-DEFAULT_DEST = Path("/mnt/zer0models/zer0-tier")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+STORAGE = private_overlay.storage_root()
+
+DEFAULT_DEST = STORAGE / 'zer0-tier'
 DEFAULT_SOURCE_ROOT = Path("/workspace/zer0")
 LEDGER = Path("/workspace/zer0/portfolios/chief-of-staff/ledger/storage-tier.jsonl")
 LOCK = Path("/tmp/zer0-storage-tier.lock")

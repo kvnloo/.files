@@ -47,4 +47,4 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-blue"
-wallpapers = "/mnt/zer0models/themes/omarchy/pagan/backgrounds"
+wallpapers = "omarchy/pagan/backgrounds"

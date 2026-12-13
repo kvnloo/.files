@@ -27,12 +27,12 @@
     in
     {
       homeConfigurations = {
-        "kvn@mbp" = mkHome ./hosts/mbp.nix;
+        "kvn@laptop" = mkHome ./hosts/laptop.nix;
         "kvn@0" = mkHome ./hosts/0.nix;
         "kvn@desktop" = mkHome ./hosts/desktop.nix;
 
         # Convenient default for the current machine.
-        "kvn" = mkHome ./hosts/mbp.nix;
+        "kvn" = mkHome ./hosts/laptop.nix;
       };
     };
 }

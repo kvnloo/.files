@@ -47,5 +47,5 @@ color15 = "#f1e5e7"
 
 [extras]
 icon_theme = "Yaru-wartybrown"
-preview = "/mnt/zer0models/themes/omarchy/space-monkey/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/space-monkey/backgrounds"
+preview = "omarchy/space-monkey/preview.png"
+wallpapers = "omarchy/space-monkey/backgrounds"

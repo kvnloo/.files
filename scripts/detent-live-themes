@@ -52,7 +52,9 @@ for w in lst["wallpapers"]:
 for t in out: print(t["name"], t["bg"], t["fg"], t["accent"])
 PY
 
-STORE=${WE_MPKG_STORE:-$(jq -r .mobile_store "$LIST")}
+# mobile_store is relative to ZER0_STORAGE_ROOT (local config) unless absolute.
+. "$ROOT/scripts/lib/local-env.sh"
+STORE=${WE_MPKG_STORE:-$(jq -r .mobile_store "$LIST")}; [[ $STORE = /* ]] || STORE=${ZER0_STORAGE_ROOT:-$HOME/.local/share/zer0}/$STORE
 adb -s "$T" shell mkdir -p /data/local/tmp/detent-live
 adb -s "$T" push "$WORK/themes.json" /data/local/tmp/detent-live/ >/dev/null
 for f in $(jq -r '.[].file' "$WORK/themes.json"); do

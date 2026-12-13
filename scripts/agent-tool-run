@@ -9,6 +9,11 @@ import subprocess
 import sys
 import uuid
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+
+DESKTOP_HOST = private_overlay.get('FLEET_DESKTOP_HOST')
+
 def local_commands(command):
     """Conservative shell command view; remote payloads and quoted data stay data.
 
@@ -113,7 +118,7 @@ def main():
         argv = argv[1:]
     if not argv:
         raise SystemExit('agent-tool-run: command required')
-    if socket.gethostname().split('.')[0] != 'groot':
+    if socket.gethostname().split('.')[0] != DESKTOP_HOST:
         os.execvp(argv[0], argv)
     try:
         reason = blocked(argv)
@@ -121,7 +126,7 @@ def main():
         print('AGENT_WORK_HELD: admission parser unavailable: '+str(exc),file=sys.stderr)
         raise SystemExit(75)
     if reason:
-        print(f'AGENT_WORK_HELD: {reason}; use fleet-build; exit 75, no groot fallback', file=sys.stderr)
+        print(f'AGENT_WORK_HELD: {reason}; use fleet-build; exit 75, no desktop fallback', file=sys.stderr)
         raise SystemExit(75)
     text = argv[argv.index('-c')+1] if '-c' in argv[:3] else shlex.join(argv)
     commands = local_commands(text)

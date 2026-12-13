@@ -12,6 +12,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BRIGHTNESS_PANEL_SOURCE = ROOT / "config/noctalia/overlays/BrightnessPanel.qml"
 SYSTEM_MONITOR_SOURCE = ROOT / "config/noctalia/overlays/SystemMonitorCard.qml"
+DSP_CONF = ROOT / "config/pipewire/pipewire.conf.d/10-headphone-dsp.conf"
 SOURCE = Path("/etc/xdg/quickshell/noctalia-shell")
 TARGET = Path.home() / ".config/quickshell/noctalia-shell"
 AUDIO_OVERRIDE = Path("Modules/Panels/Audio/AudioPanel.qml")
@@ -89,7 +90,7 @@ def customize_audio_panel(text: str) -> str:
       onFileChanged: reload()
       onLoaded: panelContent.parseDspFilterChains(text())
     }
-""",
+""".replace("@DSP_CONF@", str(DSP_CONF)),
     )
     text = replace_once(
         text,
@@ -780,17 +781,17 @@ def customize_profile_card(text: str) -> str:
         icon: "power"
         tooltipText: I18n.tr("tooltips.session-menu")''',
         '''      NIconButton {
-        id: reforgeGrootButton
+        id: reforgeDesktopButton
         icon: "package"
-        tooltipText: "Reforge Groot · update everything"
-        onClicked: reforgeGrootAnimation.restart()
+        tooltipText: "Reforge Desktop · update everything"
+        onClicked: reforgeDesktopAnimation.restart()
       }
 
       SequentialAnimation {
-        id: reforgeGrootAnimation
+        id: reforgeDesktopAnimation
         running: false
         NumberAnimation {
-          target: reforgeGrootButton
+          target: reforgeDesktopButton
           property: "rotation"
           from: 0
           to: 360
@@ -799,9 +800,9 @@ def customize_profile_card(text: str) -> str:
         }
         ScriptAction {
           script: {
-            reforgeGrootButton.rotation = 0;
+            reforgeDesktopButton.rotation = 0;
             PanelService.getPanel("controlCenterPanel", screen)?.close();
-            PluginService.getPluginAPI("reforge-groot")?.openPanel(screen, reforgeGrootButton);
+            PluginService.getPluginAPI("reforge-desktop")?.openPanel(screen, reforgeDesktopButton);
           }
         }
       }

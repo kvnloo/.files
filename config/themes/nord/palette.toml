@@ -48,5 +48,5 @@ color15 = "#d8dee9"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "nordfox"
-preview = "/mnt/zer0models/themes/omarchy/nord/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/nord/backgrounds"
+preview = "omarchy/nord/preview.png"
+wallpapers = "omarchy/nord/backgrounds"

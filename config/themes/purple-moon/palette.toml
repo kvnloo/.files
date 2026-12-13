@@ -48,4 +48,4 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-purple"
 nvim_colorscheme = "aether"
-wallpapers = "/mnt/zer0models/themes/omarchy/purple-moon/backgrounds"
+wallpapers = "omarchy/purple-moon/backgrounds"

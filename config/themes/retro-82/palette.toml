@@ -48,5 +48,5 @@ color15 = "#f6dcac"
 [extras]
 icon_theme = "Yaru-wartybrown"
 nvim_colorscheme = "retro-82"
-preview = "/mnt/zer0models/themes/omarchy/retro-82/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/retro-82/backgrounds"
+preview = "omarchy/retro-82/preview.png"
+wallpapers = "omarchy/retro-82/backgrounds"

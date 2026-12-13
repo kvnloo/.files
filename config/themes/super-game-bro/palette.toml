@@ -48,4 +48,4 @@ color15 = "#88a827"
 [extras]
 icon_theme = "Yaru-olive"
 nvim_colorscheme = "binary"
-wallpapers = "/mnt/zer0models/themes/omarchy/super-game-bro/backgrounds"
+wallpapers = "omarchy/super-game-bro/backgrounds"

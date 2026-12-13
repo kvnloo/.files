@@ -48,5 +48,5 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "tokyonight-moon"
-preview = "/mnt/zer0models/themes/omarchy/aura/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/aura/backgrounds"
+preview = "omarchy/aura/preview.png"
+wallpapers = "omarchy/aura/backgrounds"

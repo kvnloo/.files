@@ -24,11 +24,14 @@ import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+import private_overlay  # noqa: E402
+STORAGE = private_overlay.storage_root()
 spec = importlib.util.spec_from_file_location('dash_watch', ROOT / 'dash-log-watch.py')
 dash = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dash)
-DEFAULT = Path('/mnt/zer0models/workspace/zer0/data/operations/service-watch')
-INVENTORY = Path('/mnt/zer0models/workspace/zer0/data/operations/host-hygiene/units.json')
+DEFAULT = STORAGE / 'workspace/zer0/data/operations/service-watch'
+INVENTORY = STORAGE / 'workspace/zer0/data/operations/host-hygiene/units.json'
 REAPER_STATUS = DEFAULT.parent / 'worktree-reaper/latest.json'
 CODES = {'failed', 'restart_loop', 'journal_error_rate', 'journal_gap', 'stale_file',
          'receipt_error_share', 'error_file_growth', 'timer_stale', 'timer_failed',
@@ -203,10 +206,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         raise ValueError('redirect_refused')
 
 
-sys.path.insert(0, str(ROOT))
-import private_overlay  # noqa: E402
-
-# groot's llama.cpp router (config/systemd/user/z0-farm-llama.service) listens on groot's
+# The desktop's llama.cpp router (config/systemd/user/z0-farm-llama.service) listens on its
 # tailnet address, which only the untracked private overlay names. Without it the raw
 # local tier is disabled loudly (startup log + every triage tier records the reason);
 # there is no hard-coded fallback address.
