@@ -1,7 +1,7 @@
 [Unit]
 Description=mesh-healer: fleet SLOs every 5 min, allowlisted reversible repairs, HolmesGPT advice (scripts/mesh-healer)
 After=default.target
-ConditionPathIsMountPoint=/mnt/zer0models
+ConditionPathIsMountPoint=%h/.local/share/zer0
 StartLimitIntervalSec=0
 
 [Service]

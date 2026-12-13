@@ -99,7 +99,7 @@ class HostOptimizerTests(unittest.TestCase):
             c.execute('create table messages(content)')
             c.execute('insert into messages values (?)', ('PRIVATE_SOURCE_MUST_NOT_LEAK',))
             c.execute('insert into sessions values (?,?,?,?,?,?,?,?,?,?,?)',
-                ('omp', 'groot', 4, 3, 2, 1, 5, '2026-11-03T23:00:00Z', 0, '', None))
+                ('omp', 'desktop', 4, 3, 2, 1, 5, '2026-11-03T23:00:00Z', 0, '', None))
             c.commit()
             c.close()
             result = host.harness_summary(db, datetime(2026, 11, 4, tzinfo=timezone.utc))
@@ -113,7 +113,7 @@ class HostOptimizerTests(unittest.TestCase):
         now = snapshot()
         now['disks']['root']['free_bytes'] = 10*2**30
         now['pressure']['memory']['full']['avg60'] = 2
-        rows = host.rank_findings(now, {'groups': [{'agent': 'hermes', 'machine': 'groot',
+        rows = host.rank_findings(now, {'groups': [{'agent': 'hermes', 'machine': 'desktop',
             'failure_signals': 3}]}, {}, {}, {'fleet-health.service': {'ActiveState': 'failed'}})
         self.assertEqual(rows[0]['key'], 'root-disk-pressure')
         self.assertIn('memory-pressure', [r['key'] for r in rows])

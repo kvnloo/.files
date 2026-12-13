@@ -6,7 +6,7 @@ PartOf=zer0-voice-direct.service
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 /workspace/zer0/products/pm/voice/alsa_watchdog.py --health /home/kvn/.local/state/zer0-voice/direct/health.json --control-socket /run/user/1000/zer0-voice-maxine-full.sock
+ExecStart=/usr/bin/python3 /workspace/zer0/products/pm/voice/alsa_watchdog.py --health %h/.local/state/zer0-voice/direct/health.json --control-socket /run/user/1000/zer0-voice-maxine-full.sock
 Restart=always
 RestartSec=1
 StartLimitIntervalSec=60

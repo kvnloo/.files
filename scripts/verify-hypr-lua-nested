@@ -134,7 +134,7 @@ for _ in $(seq 1 300); do
 done
 [[ -n $NESTED_HISS ]] || { printf 'legacy baseline did not start\n' >&2; exit 1; }
 for _ in $(seq 1 50); do nested_hypr systeminfo >"$EVIDENCE/legacy-systeminfo.txt" 2>/dev/null && break; sleep .1; done
-nested_hypr plugin load "/home/kvn/.local/share/hyprland/plugins/hyprglass/hyprglass.so" >"$EVIDENCE/legacy-plugin-load.txt" 2>&1 || true
+nested_hypr plugin load "$HOME/.local/share/hyprland/plugins/hyprglass/hyprglass.so" >"$EVIDENCE/legacy-plugin-load.txt" 2>&1 || true
 nested_hypr reload >/dev/null
 for _ in $(seq 1 30); do nested_hypr plugin list | grep -q hyprglass && break; sleep .1; done
 for category in monitors workspaces workspacerules clients binds devices; do nested_hypr -j "$category" >"$EVIDENCE/legacy-$category.json"; done
@@ -148,7 +148,7 @@ kill -0 "$NESTED_PID" 2>/dev/null && { printf 'legacy nested process remains\n' 
 NESTED_HISS="" NESTED_WAYLAND="" NESTED_PID=""
 
 launcher="$EVIDENCE/launch-nested.sh"
-printf '#!/usr/bin/env bash\nexec env -u HYPRLAND_INSTANCE_SIGNATURE -u DISPLAY XDG_RUNTIME_DIR=%q WAYLAND_DISPLAY=%q HYPR_LUA_TEST_MODE=1 HYPR_LUA_ISOLATED_MODE=1 HYPR_LUA_PLUGIN=/home/kvn/.local/share/hyprland/plugins/hyprglass/hyprglass.so AQ_NO_MODIFIERS=1 Hyprland -c %q >%q 2>&1\n' \
+printf '#!/usr/bin/env bash\nexec env -u HYPRLAND_INSTANCE_SIGNATURE -u DISPLAY XDG_RUNTIME_DIR=%q WAYLAND_DISPLAY=%q HYPR_LUA_TEST_MODE=1 HYPR_LUA_ISOLATED_MODE=1 HYPR_LUA_PLUGIN=$HOME/.local/share/hyprland/plugins/hyprglass/hyprglass.so AQ_NO_MODIFIERS=1 Hyprland -c %q >%q 2>&1\n' \
   "$RUNTIME" "$HOST_WAYLAND" "$CONFIG" "$EVIDENCE/nested.log" >"$launcher"
 chmod +x "$launcher"
 host_hypr dispatch exec "[workspace $WORKSPACE silent] $launcher" >/dev/null

@@ -35,7 +35,7 @@ class InstallerTests(unittest.TestCase):
 
     def test_new_groot_stamp_uses_bulk_bytes_and_home_alias(self):
         bulk = Path(self.tmp.name) / 'bulk'
-        with patch.object(installer, 'GROOT_HOME', self.home), patch.object(installer, 'BULK_RELEASES', bulk), patch.object(installer.os.path, 'ismount', return_value=True):
+        with patch.object(installer, 'DESKTOP_HOME', self.home), patch.object(installer, 'BULK_RELEASES', bulk), patch.object(installer.os.path, 'ismount', return_value=True):
             release = installer.stamp_release(self.source, self.home)
         self.assertEqual(release.parent, bulk)
         alias = self.home / '.local/lib/files-live' / release.name
@@ -45,7 +45,7 @@ class InstallerTests(unittest.TestCase):
     def test_intact_prior_bulk_stamp_is_upgradeable(self):
         bulk = Path(self.tmp.name) / 'bulk'
         relative = Path('scripts/agent-launch')
-        with patch.object(installer, 'GROOT_HOME', self.home), patch.object(installer, 'BULK_RELEASES', bulk), patch.object(installer.os.path, 'ismount', return_value=True):
+        with patch.object(installer, 'DESKTOP_HOME', self.home), patch.object(installer, 'BULK_RELEASES', bulk), patch.object(installer.os.path, 'ismount', return_value=True):
             release = installer.stamp_release(self.source, self.home)
             live = self.home / 'probe'
             live.symlink_to(release / relative)
@@ -59,7 +59,7 @@ class InstallerTests(unittest.TestCase):
         # that generated cache must not block every later upgrade, but any other byte still does.
         bulk = Path(self.tmp.name) / 'bulk'
         relative = Path('scripts/agent-launch')
-        with patch.object(installer, 'GROOT_HOME', self.home), patch.object(installer, 'BULK_RELEASES', bulk), patch.object(installer.os.path, 'ismount', return_value=True):
+        with patch.object(installer, 'DESKTOP_HOME', self.home), patch.object(installer, 'BULK_RELEASES', bulk), patch.object(installer.os.path, 'ismount', return_value=True):
             release = installer.stamp_release(self.source, self.home)
             live = self.home / 'probe'
             live.symlink_to(release / relative)
@@ -73,7 +73,7 @@ class InstallerTests(unittest.TestCase):
     def test_tampered_bulk_stamp_cannot_authorize_upgrade(self):
         bulk = Path(self.tmp.name) / 'bulk'
         relative = Path('scripts/agent-launch')
-        with patch.object(installer, 'GROOT_HOME', self.home), patch.object(installer, 'BULK_RELEASES', bulk), patch.object(installer.os.path, 'ismount', return_value=True):
+        with patch.object(installer, 'DESKTOP_HOME', self.home), patch.object(installer, 'BULK_RELEASES', bulk), patch.object(installer.os.path, 'ismount', return_value=True):
             release = installer.stamp_release(self.source, self.home)
             live = self.home / 'probe'
             live.symlink_to(release / relative)

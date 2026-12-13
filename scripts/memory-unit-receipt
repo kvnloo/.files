@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Append one JSON receipt per memory-unit run (ExecStopPost). Never fails the unit.
 
-The user journal rotates within hours on groot, so run outcomes for the memory units were lost
+The user journal rotates within hours on the desktop, so run outcomes for the memory units were lost
 (memory-services-20261027 step 0b). This writes them to a durable JSONL file instead:
   ~/.local/state/memory-services/receipts.jsonl   (override: MEMORY_RECEIPTS)
 Usage: memory-unit-receipt UNIT [COUNTS_JSON]

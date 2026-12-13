@@ -1,4 +1,4 @@
-"""groot's kubelet reservation must cover the host memory budgets the scheduler cannot see."""
+"""The desktop's kubelet reservation must cover the host memory budgets the scheduler cannot see."""
 import re
 import unittest
 from pathlib import Path
@@ -25,7 +25,7 @@ class HostReservation(unittest.TestCase):
         agents = gib(setting('config/systemd/user/agent.slice.d/60-oomd-desktop-guard.conf', 'MemoryMax'))
         farm = gib(setting('config/systemd/user/z0-farm-llama.service', 'MemoryHigh'))
         self.assertGreaterEqual(reserved, agents + farm + DESKTOP_GIB,
-                                'k3s would schedule pods into memory groot already promised to agents/farm/desktop')
+                                'k3s would schedule pods into memory the desktop already promised to agents/farm/desktop')
 
 
 if __name__ == '__main__':

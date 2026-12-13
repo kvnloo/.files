@@ -31,11 +31,15 @@ import time
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+STORAGE = private_overlay.storage_root()
+
 HOME = Path.home()
-OUT = Path(os.environ.get("MESH_HEALER_DIR", "/mnt/zer0models/workspace/zer0/data/operations/self-healing-mesh"))
+OUT = Path(os.environ.get("MESH_HEALER_DIR", str(STORAGE / 'workspace/zer0/data/operations/self-healing-mesh')))
 SNAPSHOT = Path(os.environ.get("Z0INT_CAPACITY_SNAPSHOT", HOME / ".z0int/state/capacity_snapshot.json"))
 LEDGER = Path(os.environ.get("HC_TURBO_LEDGER",
-                             "/mnt/zer0models/workspace/zer0/data/operations/hc-turbo-20261106/state/ledger.jsonl"))
+                             str(STORAGE / 'workspace/zer0/data/operations/hc-turbo-20261106/state/ledger.jsonl')))
 RUNTIME_DROPIN = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "systemd/user"
 HOLMES_BASE = os.environ.get("MESH_HEALER_LLM_BASE", "http://127.0.0.1:11540/v1")
 HOLMES_MODEL = os.environ.get("MESH_HEALER_LLM_MODEL", "hosted_vllm/qwen3.5-4b")
@@ -132,10 +136,11 @@ def measure(now: float | None = None, now_mono: float | None = None) -> dict:
     fresh = bool(snap) and now - float(snap.get("generated_at") or 0) < 600
     slos.append(slo("capacity_snapshot_fresh", round(now - float(snap["generated_at"])) if snap else None,
                     "<600 s old", fresh))
-    groot = next((h for h in (snap or {}).get("hosts", []) if h.get("label") == "groot"), None) if fresh else None
-    res = (groot or {}).get("resources") or {}
+    desktop = private_overlay.get("FLEET_DESKTOP_HOST", "desktop")
+    desktop = next((h for h in (snap or {}).get("hosts", []) if h.get("label") == desktop), None) if fresh else None
+    res = (desktop or {}).get("resources") or {}
     mem = res.get("ram_available_bytes")
-    slos.append(slo("groot_mem_available_gb", round(mem / 2**30, 2) if mem is not None else None, ">=2",
+    slos.append(slo("desktop_mem_available_gb", round(mem / 2**30, 2) if mem is not None else None, ">=2",
                     None if mem is None else mem >= 2 * 2**30))
     for g in res.get("gpus") or []:
         tot, free, util = g.get("memory_total_bytes"), g.get("memory_free_bytes"), g.get("utilization_pct")
