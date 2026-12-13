@@ -781,17 +781,17 @@ def customize_profile_card(text: str) -> str:
         icon: "power"
         tooltipText: I18n.tr("tooltips.session-menu")''',
         '''      NIconButton {
-        id: reforgeGrootButton
+        id: reforgeDesktopButton
         icon: "package"
-        tooltipText: "Reforge Groot · update everything"
-        onClicked: reforgeGrootAnimation.restart()
+        tooltipText: "Reforge Desktop · update everything"
+        onClicked: reforgeDesktopAnimation.restart()
       }
 
       SequentialAnimation {
-        id: reforgeGrootAnimation
+        id: reforgeDesktopAnimation
         running: false
         NumberAnimation {
-          target: reforgeGrootButton
+          target: reforgeDesktopButton
           property: "rotation"
           from: 0
           to: 360
@@ -800,9 +800,9 @@ def customize_profile_card(text: str) -> str:
         }
         ScriptAction {
           script: {
-            reforgeGrootButton.rotation = 0;
+            reforgeDesktopButton.rotation = 0;
             PanelService.getPanel("controlCenterPanel", screen)?.close();
-            PluginService.getPluginAPI("reforge-groot")?.openPanel(screen, reforgeGrootButton);
+            PluginService.getPluginAPI("reforge-desktop")?.openPanel(screen, reforgeDesktopButton);
           }
         }
       }

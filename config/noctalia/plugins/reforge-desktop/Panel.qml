@@ -65,7 +65,7 @@ Item {
         NIcon { icon: "sparkles"; pointSize: Style.fontSizeXL; color: Color.mPrimary }
         ColumnLayout {
           Layout.fillWidth: true; spacing: 0
-          NText { text: "Reforge Groot"; pointSize: Style.fontSizeM; font.weight: Style.fontWeightBold; color: Color.mOnSurface }
+          NText { text: "Reforge Desktop"; pointSize: Style.fontSizeM; font.weight: Style.fontWeightBold; color: Color.mOnSurface }
           NText { text: "Update every ecosystem in parallel"; pointSize: Style.fontSizeXS; color: Color.mOnSurfaceVariant }
         }
         NIconButton { icon: "close"; tooltipText: "Close"; onClicked: root.closePanel() }
@@ -84,7 +84,7 @@ Item {
           }
           ColumnLayout {
             Layout.fillWidth: true; spacing: 0
-            NText { text: root.state.overall === "running" ? "Reforging in progress" : (root.state.overall === "success" ? "Groot is fully reforged" : "Ready to reforge"); color: Color.mOnSurface; font.weight: Style.fontWeightBold }
+            NText { text: root.state.overall === "running" ? "Reforging in progress" : (root.state.overall === "success" ? "The desktop is fully reforged" : "Ready to reforge"); color: Color.mOnSurface; font.weight: Style.fontWeightBold }
             NText { text: "System · Flatpak · firmware · Rust · Python · Node"; pointSize: Style.fontSizeXS; color: Color.mOnSurfaceVariant }
           }
           NButton { text: root.state.overall === "running" ? "Running" : "Start"; icon: "player-play"; enabled: root.state.overall !== "running"; onClicked: root.mainInstance?.startUpdate() }

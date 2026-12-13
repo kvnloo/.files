@@ -31,7 +31,7 @@ Item {
 
   Process {
     id: updateTerminal
-    command: ["alacritty", "--class", "reforge-groot", "-e", "/workspace/.files/scripts/update-all-ui-runner.sh"]
+    command: ["alacritty", "--class", "reforge-desktop", "-e", "/workspace/.files/scripts/update-all-ui-runner.sh"]
   }
 
   function refresh() {
@@ -47,7 +47,7 @@ Item {
   }
 
   IpcHandler {
-    target: "plugin:reforge-groot"
+    target: "plugin:reforge-desktop"
     function toggle() { root.pluginApi?.withCurrentScreen(screen => root.pluginApi.togglePanel(screen)); }
     function open() { root.pluginApi?.withCurrentScreen(screen => root.pluginApi.openPanel(screen)); }
     function start() { root.startUpdate(); }

@@ -1,11 +1,11 @@
 {
-  "id": "reforge-groot",
-  "name": "Reforge Groot",
+  "id": "reforge-desktop",
+  "name": "Reforge Desktop",
   "version": "1.0.0",
   "minNoctaliaVersion": "4.7.7",
   "author": "kvn",
   "license": "MIT",
-  "description": "Animated dashboard for updating every package ecosystem on Groot.",
+  "description": "Animated dashboard for updating every package ecosystem on the desktop.",
   "tags": ["Panel", "System", "Updates"],
   "entryPoints": {
     "main": "Main.qml",

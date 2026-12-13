@@ -13,7 +13,7 @@
 
   xdg.configFile."hypr/config/device-binds.lua" = {
     source = config.lib.file.mkOutOfStoreSymlink
-      "${config.home.homeDirectory}/workspace/.files/config/hyprland/hosts/mbp/binds.lua";
+      "${config.home.homeDirectory}/workspace/.files/config/hyprland/hosts/laptop/binds.lua";
     force = true;
   };
 }
