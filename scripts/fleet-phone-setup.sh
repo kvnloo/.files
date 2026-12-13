@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install the polite host-job lane on a phone's Linux guest (Omalauncher PRoot,
-# Arch Linux ARM). Run on groot:
+# Arch Linux ARM). Run on the desktop:
 #
 #   scripts/fleet-phone-setup.sh root@<guest-tailnet-ip> [--port 22] [--model SM-S938U] [--defer-adb]
 #

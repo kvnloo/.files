@@ -72,7 +72,7 @@ class Overlay(unittest.TestCase):
         public = yaml.safe_load((ROOT / 'config/fleet/nodes.yaml').read_text())
         self.assertFalse(any('tailnet_ip' in n for n in public['nodes'].values()))
         merged = po.merge_registry(public)
-        laptop = next(name for name, n in public['nodes'].items() if 'laptop' in n.get('aliases', []))
+        laptop = 'laptop'
         self.assertEqual(merged['nodes'][laptop]['tailnet_ip'], '100.64.0.11')
         self.assertEqual(merged['nodes'][laptop]['ssh_port'], 2222)
         self.assertEqual(merged['nodes']['omarchy-phone']['android'],

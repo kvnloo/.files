@@ -8,7 +8,7 @@
 #   fleet-phone-android-harden [-s SERIAL] apply    harden (idempotent)
 #   fleet-phone-android-harden [-s SERIAL] undo     run the recorded undo file
 #
-# Runs wherever adb reaches the phone: on groot (`-s 100.x.y.z:port`) or inside
+# Runs wherever adb reaches the phone: on the desktop (`-s 100.x.y.z:port`) or inside
 # the phone's own guest (its wireless-debugging link; -s optional). Only
 # `adb shell settings|device_config|cmd|am`: no installs, no UI, no reboot.
 #

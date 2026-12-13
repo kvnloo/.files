@@ -7,13 +7,17 @@
 # Every string may be a ${KEY} reference into .env.local, so each address is written once
 # and this file needs no editing; an unset ${KEY} is an error.
 #
-# Required: tailnet_ip for every node in nodes.yaml except kind: boat.
+# Required: tailnet_ip for every node in nodes.yaml except kind: boat, and hostname for
+#           every k8s (kind: linux) node: its real host name, which is also its Kubernetes
+#           node name; scripts/fleet runs the node under that name.
 # Optional: android.adb_host (the phone's Android Tailscale app address; informational,
 #           read by operators and `fleet nodes --json` consumers).
 nodes:
   desktop:
+    hostname: ${FLEET_DESKTOP_HOST}
     tailnet_ip: ${DESKTOP_TAILNET_IP}
   laptop:
+    hostname: ${FLEET_LAPTOP_HOST}
     tailnet_ip: ${LAPTOP_TAILNET_IP}
   s25:
     tailnet_ip: ${S25_TAILNET_IP}          # Omarchy guest

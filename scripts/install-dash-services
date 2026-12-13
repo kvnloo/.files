@@ -45,9 +45,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dash-repo', required=True, type=Path)
     parser.add_argument('--activate', action='store_true')
-    parser.add_argument('--release-root', type=Path, default=Path('/mnt/zer0models/releases/dash'))
+    parser.add_argument('--release-root', type=Path, help='default: $ZER0_STORAGE_ROOT/releases/dash')
     args = parser.parse_args()
     home = Path.home()
+    args.release_root = args.release_root or Path(private_overlay.require('ZER0_STORAGE_ROOT')) / 'releases/dash'
     repo = Path(__file__).resolve().parent.parent
     try:
         rendered = {source: render(repo, source) for source in FILES}
@@ -66,7 +67,7 @@ def main():
                 stream.extractall(dest, filter='data')
             if archive.wait():
                 raise SystemExit('git archive failed')
-            # Dependency installation only: no compilation or JavaScript bundling on groot.
+            # Dependency installation only: no compilation or JavaScript bundling on the desktop.
             run(str(home / '.bun/bin/bun'), 'install', '--frozen-lockfile', '--ignore-scripts', cwd=dest / component)
             ready.write_text(sha + '\n')
         link(dest, base / sha)

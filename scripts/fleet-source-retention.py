@@ -41,7 +41,7 @@ def retain(apply=False):
     spec.loader.exec_module(leases)
     with (archive / '.retention.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        refs, errors = leases.local_references('groot', leases.backend())
+        refs, errors = leases.local_references('desktop', leases.backend())
         if errors:
             print(json.dumps({'event': 'kept', 'reason': 'liveness unknown', 'errors': errors}))
             return 0

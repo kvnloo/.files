@@ -1,4 +1,4 @@
-# K3s agent config (mbp, the RTX 2080 Super PC). setup-k3s.sh renders the
+# K3s agent config (the laptop role, the RTX 2080 Super PC). setup-k3s.sh renders the
 # placeholders. The join token is read from a root-only file, never from Git.
 server: "https://@SERVER_IP@:6443"
 token-file: /etc/rancher/k3s/join-token

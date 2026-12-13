@@ -1,5 +1,5 @@
 # Boat autoscaling pool (scripts/fleet_boat_pool.py). One admitted Job = one Boat
-# sandbox, relayed by a small pod on groot running the bare `boat run`.
+# sandbox, relayed by a small pod on the desktop running the bare `boat run`.
 # z0.dev/boat nominalQuota is owned by `fleet health` (fleet_boat_pool.sync): it is
 # the number of sandboxes the plan-included VM time pays for, 0 on any billing path.
 # The "0" here is the fail-closed value until the first sync.
@@ -18,7 +18,7 @@ metadata:
   name: boat
 spec:
   nodeLabels:
-    kubernetes.io/hostname: groot
+    kubernetes.io/hostname: "${FLEET_DESKTOP_HOST}"
 ---
 apiVersion: kueue.x-k8s.io/v1beta2
 kind: ClusterQueue

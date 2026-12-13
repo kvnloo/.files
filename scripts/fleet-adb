@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trusted native Android jobs. Runs on groot with the SDK adb, never in a guest."""
+"""Trusted native Android jobs. Runs on the desktop with the SDK adb, never in a guest."""
 import argparse
 import fcntl
 import json

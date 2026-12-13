@@ -19,9 +19,6 @@ fleet = importlib.machinery.SourceFileLoader('fleet_admission', str(ROOT/'script
 DESKTOP = fleet.resolve(fleet.registry()[1], 'desktop')
 LAPTOP = fleet.resolve(fleet.registry()[1], 'laptop')
 classifier = importlib.machinery.SourceFileLoader('agent_classifier', str(ROOT/'scripts/agent-resource-classify')).load_module()
-# Node id of the desktop, through its role alias in config/fleet/nodes.yaml.
-DESKTOP = fleet.resolve(fleet.registry()[1], 'desktop')
-LAPTOP = fleet.resolve(fleet.registry()[1], 'laptop')
 
 class Admission(unittest.TestCase):
     def setUp(self):

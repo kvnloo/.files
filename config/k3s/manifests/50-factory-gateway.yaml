@@ -7,11 +7,11 @@
 # credentials stay on the host; pods get a per-job capability token instead.
 #
 # Path: factory pod (label z0.dev/gateway-client=true)
-#         -> Service factory-gateway.z0:8080 (this TCP forwarder, pinned to groot)
-#         -> 10.42.0.1:18091 (groot's cni0 address; ghcache --pod-listen)
-# Why a forwarder pod: pods on another node (mbp) cannot reach the server's
+#         -> Service factory-gateway.z0:8080 (this TCP forwarder, pinned to the desktop)
+#         -> ${K3S_DESKTOP_CNI_IP}:18091 (the desktop's cni0 address; ghcache --pod-listen)
+# Why a forwarder pod: pods on another node (the laptop) cannot reach the server's
 # cni0 address directly (the host drops it), but pod-to-pod traffic over flannel
-# works, and a pod on groot reaches 10.42.0.1 locally.
+# works, and a pod on the desktop reaches its cni0 address locally.
 #
 # The pod listener itself refuses requests without a live job token, serves only
 # GET reads of PUBLIC repos, and meters relay calls per job.
@@ -59,7 +59,7 @@ spec:
     metadata:
       labels: {app: factory-gateway}
     spec:
-      nodeSelector: {kubernetes.io/hostname: groot}
+      nodeSelector: {kubernetes.io/hostname: "${FLEET_DESKTOP_HOST}"}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -70,7 +70,7 @@ spec:
           image: python:3.13.13-alpine3.23
           command: [python3, -u, /app/forward.py]
           env:
-            - {name: UPSTREAM_HOST, value: 10.42.0.1}
+            - {name: UPSTREAM_HOST, value: "${K3S_DESKTOP_CNI_IP}"}
             - {name: UPSTREAM_PORT, value: "18091"}
           ports: [{containerPort: 8080, name: gw}]
           readinessProbe:

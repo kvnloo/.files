@@ -3,7 +3,7 @@
 
 Installed on every fleet node as /usr/local/bin/fleet-node-probe by
 scripts/fleet-harden.sh; scripts/fleet runs it over ssh (as agentjob) and judges
-the result on groot. It never decides anything itself.
+the result on the controller (the desktop). It never decides anything itself.
 """
 import glob
 import json
@@ -12,6 +12,9 @@ import shutil
 import socket
 import subprocess
 import time
+
+# The fleet-harden job lane's home; absent on hosts without the lane.
+LANE_HOME = os.path.expanduser("~agentjob")
 
 
 def read(path, default=None):
@@ -134,7 +137,7 @@ def lane_jobs():
 def guest_services():
     """Omalauncher guest (no systemd): are the keep-alive watcher's services up?
 
-    Same shape as systemd's `services` ("active" or why not), so groot judges
+    Same shape as systemd's `services` ("active" or why not), so the controller judges
     both alike. Reads only pidfiles and /proc of the guest's own processes.
     """
     home = os.path.expanduser("~")
@@ -240,7 +243,7 @@ def main():
         "mem_total_mb": m.get("MemTotal"), "mem_available_mb": m.get("MemAvailable"),
         "swap_free_mb": m.get("SwapFree"),
         "disk_root": disk("/"), "disk_k3s": disk(data_dir),
-        "disk_lane": disk("/home/agentjob") if os.path.isdir("/home/agentjob") else None,
+        "disk_lane": disk(LANE_HOME) if os.path.isdir(LANE_HOME) else None,
         "systemd": systemd,
         "services": ({u: active(u) for u in (k3s_unit, "tailscaled", "sshd")} if systemd
                      else guest_services() if android else None),

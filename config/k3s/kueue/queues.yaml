@@ -11,7 +11,7 @@
 # This is NOT instantaneous MemAvailable admission. Recompute after measured changes.
 # CPU budget = 6 of 6.5 allocatable CPUs (8 threads): quota 4 left 2.5 cores idle and made a
 # 4-CPU test job preempt hc bench lanes (2026-11-10 mesh fill, c9e86089).
-# Default fleet-build and --node mbp use Kueue; mbp-host must reserve here too.
+# Default fleet-build and --node laptop use Kueue; laptop-host must reserve here too.
 # Host escapes must hold reservations for their full lifetime to share this budget.
 # The GPU flavor pins GPU work to labelled nodes.
 apiVersion: kueue.x-k8s.io/v1beta2
@@ -34,15 +34,16 @@ spec:
 # limit, not CPU. Raise these when a node joins (one flavor per node).
 # Each node flavor also carries the node's job-class labels (config/fleet/nodes.yaml,
 # applied by `scripts/fleet labels`). Kueue only matches a Job's nodeSelector against
-# keys a flavor names. node-mbp carries all three CPU job classes.
-# node-groot never offers heavyweight CPU-only quota.
+# keys a flavor names. node-mbp (the laptop) carries all three CPU job classes.
+# node-groot (the desktop) never offers heavyweight CPU-only quota. Flavor, namespace and
+# cohort names are live object names, kept as is; node names come from .env.local.
 apiVersion: kueue.x-k8s.io/v1beta2
 kind: ResourceFlavor
 metadata:
   name: node-mbp
 spec:
   nodeLabels:
-    kubernetes.io/hostname: mbp
+    kubernetes.io/hostname: "${FLEET_LAPTOP_HOST}"
     z0.dev/cpu-admit: "true"
     z0.dev/class-cpu-heavy: "true"
     z0.dev/class-build: "true"
@@ -54,7 +55,7 @@ metadata:
   name: node-groot
 spec:
   nodeLabels:
-    kubernetes.io/hostname: groot
+    kubernetes.io/hostname: "${FLEET_DESKTOP_HOST}"
     z0.dev/class-cpu-heavy: "false"
     z0.dev/class-build: "false"
     z0.dev/class-render: "true"

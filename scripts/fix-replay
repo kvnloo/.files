@@ -14,7 +14,11 @@ A tape that has passed and then fails 2 runs in a row REOPENS: one kanban task p
 import json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 
-OPS = Path(os.environ.get("FIX_OPS", "/mnt/zer0models/workspace/zer0/data/operations/token-allocation-20261109"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import private_overlay  # noqa: E402
+
+STORAGE = private_overlay.get("ZER0_STORAGE_ROOT") or str(Path.home() / ".local/share/zer0")
+OPS = Path(os.environ.get("FIX_OPS", f"{STORAGE}/workspace/zer0/data/operations/token-allocation-20261109"))
 TAPES, STATE, LOG, BOARD = OPS / "fix-tapes.json", OPS / "fix-state.json", OPS / "fix-replay.jsonl", OPS / "BOARD.md"
 GOAL_LAWS = OPS.parent / "intent-analyzer-20261104/goal-laws.json"
 DAY = 86400

@@ -1,6 +1,6 @@
 # Android phone host lanes
 
-Phones are **not Kubernetes nodes**. Only trusted owner jobs belong here. The default lane runs native Android commands from groot through SDK adb. It does not need Omalauncher, its LinuxService, guest SSH, Python, or Tailscale inside a guest. Omalauncher stays installed to host Hermes/OMP/Tern. Its availability does not control native fleet jobs.
+Phones are **not Kubernetes nodes**. Only trusted owner jobs belong here. The default lane runs native Android commands from the desktop through SDK adb. It does not need Omalauncher, its LinuxService, guest SSH, Python, or Tailscale inside a guest. Omalauncher stays installed to host Hermes/OMP/Tern. Its availability does not control native fleet jobs.
 
 ## Default: native adb
 
@@ -19,7 +19,7 @@ scripts/fleet run --node s25 --src ./native-payload --fetch src/result.bin -- ./
 `getprop ro.serialno`, with USB first. It checks all connected adb entries, then
 discovers the hardware's `_adb-tls-connect._tcp` mDNS endpoint if necessary.
 Neither an old wireless port nor the apparent adb serial is trusted as identity.
-The helper uses `~/android/sdk/platform-tools/adb` and groot's server on port5037,
+The helper uses `~/android/sdk/platform-tools/adb` and the desktop's server on port5037,
 not a guest tunnel or `/usr/bin/adb`. It does not scan ports or pair devices.
 
 Submit copies `--src` (default cwd, use `--no-src` to omit) into
@@ -136,7 +136,7 @@ fleet-build --node s25 --src /path/to/private/repo -- \
 ```
 
 Named phone nodes in `fleet-build` imply the Python guest lane. Android/JDK
-builds and Bend/native x86 proofs stay on the MBP. This does not change native
+builds and Bend/native x86 proofs stay on the laptop. This does not change native
 `fleet run --node s25 -- CMD` or the explicit general-purpose `--guest` API.
 No CPU/RAM caps are added or accepted by the Python wrapper.
 No fixed free-disk threshold gates a phone job. The `--node phones` pool measures
@@ -172,7 +172,7 @@ automatically replayed after allocation.
 
 ## Shared job API
 
-`fleet run --node s22 --guest -- CMD...` submits the selected guest job to the durable executor, follows status/logs and renews its lease. `fleet kill PHONE JOB --guest` cancels that exact durable ID. Source transfer and artifact fetching use SSH. The guest spool/source remain available for recovery. Linux/MBP execution is unchanged.
+`fleet run --node s22 --guest -- CMD...` submits the selected guest job to the durable executor, follows status/logs and renews its lease. `fleet kill PHONE JOB --guest` cancels that exact durable ID. Source transfer and artifact fetching use SSH. The guest spool/source remain available for recovery. Linux/the laptop execution is unchanged.
 
 Source staging precedes executor submission. If the controller is stopped during
 that transfer, the remote staging directory can exist without a worker record.
@@ -240,6 +240,6 @@ nonterminal evidence still returns255. The controller never resubmits the job.
 
 ## Verification and platform boundary
 
-Run the focused deterministic suite with `python3 -m unittest discover -s tests -p test_fleet_phone.py -v`; use `fleet-build --node mbp --wait 0 --mem 512M -- ...` for fleet qualification. Tests use temporary homes, fixture children and transport doubles, not a real device. They exercise durable Stop/duplicate-start exclusion, actual child exit/restart/circuit/event behavior, process identities, jobs executed once, lease drain, idempotence/retry, unsupported hosts, strict transport options, health gates and offline/rejoin ownership.
+Run the focused deterministic suite with `python3 -m unittest discover -s tests -p test_fleet_phone.py -v`; use `fleet-build --node laptop --wait 0 --mem 512M -- ...` for fleet qualification. Tests use temporary homes, fixture children and transport doubles, not a real device. They exercise durable Stop/duplicate-start exclusion, actual child exit/restart/circuit/event behavior, process identities, jobs executed once, lease drain, idempotence/retry, unsupported hosts, strict transport options, health gates and offline/rejoin ownership.
 
 This document does not prove lifecycle reliability. Separate evidence is required for screen-off/other app, daemon death, Android process death, network-loss/rejoin, package update, reboot/unlock and measured overnight availability/outage reasons. Unrooted Android cannot guarantee survival of force-stop, OS/PRoot kills/freezing, radios off, power loss or locked/reboot restrictions. Force-stop requires owner interaction where Android requires it. No Doze/global-freezer/root/MDM changes or daily-phone UI manipulation belong to this adapter.

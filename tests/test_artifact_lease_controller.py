@@ -49,9 +49,9 @@ class ControllerTests(unittest.TestCase):
             with self.assertRaises(RuntimeError): c.native_inventory({'serial': 'R5CY93G2WNH', 'model': 'SM-S938U'}, True)
 
     def test_single_core_and_classifier_shipped(self):
-        node = {'transport': 'ssh', 'host': 'mbp', 'hostname': 'mbp', 'user': 'kvn'}
+        node = {'transport': 'ssh', 'host': 'laptop', 'hostname': 'laptop', 'user': 'user'}
         with patch.object(c, 'run', return_value='{"would_reap_bytes": 0}') as call:
-            c.execute('mbp', node, False, False, 'core source')
+            c.execute('laptop', node, False, False, 'core source', 'laptop')
         argv, payload = call.call_args.args
         self.assertEqual(argv[:len(c.SSH)], c.SSH)
         self.assertEqual(json.loads(payload)['artifact-leases.py'], 'core source')
@@ -64,7 +64,7 @@ class ControllerTests(unittest.TestCase):
         config = json.loads((c.ROOT / 'config/fleet/artifact-leases.json').read_text())
         self.assertEqual(config['pressure_free_percent'], 10)
         self.assertIn('not measured calibration or a resource cap', config['pressure_threshold_basis'])
-        self.assertEqual(set(config['nodes']), {'groot', 'mbp', 's22', 's25'})
+        self.assertEqual(set(config['nodes']), {'desktop', 'laptop', 's22', 's25'})
 
     def test_guest_address_comes_from_private_overlay(self):
         config = json.loads((c.ROOT / 'config/fleet/artifact-leases.json').read_text())

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Keep an Omalauncher phone guest online: install the guest's service supervisor and
-# harden Android against killing the app. Run on groot; idempotent:
+# harden Android against killing the app. Run on the desktop; idempotent:
 #
 #   scripts/fleet-phone-keepalive.sh root@<guest-tailnet-ip> [--port 8022] [--no-android] [--no-rehost]
 #
@@ -23,7 +23,7 @@
 #   fleet-phone-android-harden apply     Doze/standby whitelist, background
 #                                        appops, phantom-process killer off;
 #   undo file in the guest: ~/.local/state/fleet/android-harden/<model>-<serial>.undo.sh
-#   (a copy lands in groot's ~/.local/state/fleet/android-harden/).
+#   (a copy lands in the desktop's ~/.local/state/fleet/android-harden/).
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DST=${1:?usage: fleet-phone-keepalive.sh <root@guest-ip> [--port N] [--no-android] [--no-rehost]}
@@ -108,7 +108,7 @@ if [ "$out" = NO_ADB ]; then
      1. Settings > Developer options > Wireless debugging: on
      2. "Pair device with pairing code"; in the guest: adb pair <ip:pair-port>  (type the code there)
      3. in the guest: adb connect <ip:port shown on the Wireless debugging screen>
-   then rerun this script (or run fleet-phone-android-harden -s <ip:port> apply from groot)
+   then rerun this script (or run fleet-phone-android-harden -s <ip:port> apply from the desktop)
 EOF
   exit 0
 fi
@@ -116,4 +116,4 @@ echo "$out"
 mkdir -p ~/.local/state/fleet/android-harden
 "${D[@]}" 'cd ~/.local/state/fleet/android-harden 2>/dev/null && tar -cf - *.undo.sh 2>/dev/null || true' |
   tar -xf - -C ~/.local/state/fleet/android-harden 2>/dev/null || true
-echo "undo copies on groot: $(ls ~/.local/state/fleet/android-harden/*.undo.sh 2>/dev/null | tr '\n' ' ')"
+echo "undo copies on the desktop: $(ls ~/.local/state/fleet/android-harden/*.undo.sh 2>/dev/null | tr '\n' ' ')"

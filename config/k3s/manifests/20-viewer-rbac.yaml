@@ -1,4 +1,4 @@
-# Read-only identity for remote clients (phone, mbp). Mint a short-lived token:
+# Read-only identity for remote clients (phone, laptop). Mint a short-lived token:
 #   kubectl -n kube-system create token fleet-viewer --duration=24h
 # and keep the resulting kubeconfig outside Git. Never hand out the admin kubeconfig.
 apiVersion: v1

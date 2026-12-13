@@ -39,8 +39,8 @@ def test_collector_does_not_serialize_secret_environment(monkeypatch, tmp_path):
 def test_default_state_path_is_outside_repo(monkeypatch, tmp_path):
     state = tmp_path / "state"
     monkeypatch.setenv("XDG_STATE_HOME", str(state))
-    out = iac.default_output("groot")
-    assert out == state / "dotfiles" / "iac" / "groot" / "observed.json"
+    out = iac.default_output("desktop")
+    assert out == state / "dotfiles" / "iac" / "desktop" / "observed.json"
 
 
 def test_write_observed_is_atomic_enough_for_single_writer(tmp_path):

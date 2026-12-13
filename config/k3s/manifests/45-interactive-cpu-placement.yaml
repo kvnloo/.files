@@ -33,22 +33,22 @@ spec:
         variables.small ||
         (has(object.spec.nodeSelector) &&
          'kubernetes.io/hostname' in object.spec.nodeSelector &&
-         object.spec.nodeSelector['kubernetes.io/hostname'] == 'mbp' &&
+         object.spec.nodeSelector['kubernetes.io/hostname'] == '${FLEET_LAPTOP_HOST}' &&
          'z0.dev/cpu-admit' in object.spec.nodeSelector && object.spec.nodeSelector['z0.dev/cpu-admit'] == 'true' &&
-         (!has(object.spec.nodeName) || object.spec.nodeName == 'mbp')) ||
+         (!has(object.spec.nodeName) || object.spec.nodeName == '${FLEET_LAPTOP_HOST}')) ||
         (variables.gpu && has(object.spec.nodeSelector) &&
-         (('kubernetes.io/hostname' in object.spec.nodeSelector && object.spec.nodeSelector['kubernetes.io/hostname'] == 'groot') ||
+         (('kubernetes.io/hostname' in object.spec.nodeSelector && object.spec.nodeSelector['kubernetes.io/hostname'] == '${FLEET_DESKTOP_HOST}') ||
           ('z0.dev/gpu' in object.spec.nodeSelector && object.spec.nodeSelector['z0.dev/gpu'] == 'rtx3080ti')) &&
-         (!has(object.spec.nodeName) || object.spec.nodeName == 'groot'))
-      message: "CPU-only work must select mbp and z0.dev/cpu-admit=true; groot requires an allocated NVIDIA GPU (only <=200m/64Mi infrastructure is exempt)"
+         (!has(object.spec.nodeName) || object.spec.nodeName == '${FLEET_DESKTOP_HOST}'))
+      message: "CPU-only work must select ${FLEET_LAPTOP_HOST} and z0.dev/cpu-admit=true; ${FLEET_DESKTOP_HOST} requires an allocated NVIDIA GPU (only <=200m/64Mi infrastructure is exempt)"
     - expression: >-
         (object.metadata.namespace == 'fleet-mbp' &&
          has(object.spec.nodeSelector) &&
          'kubernetes.io/hostname' in object.spec.nodeSelector &&
-         object.spec.nodeSelector['kubernetes.io/hostname'] == 'mbp' &&
+         object.spec.nodeSelector['kubernetes.io/hostname'] == '${FLEET_LAPTOP_HOST}' &&
          'z0.dev/cpu-admit' in object.spec.nodeSelector &&
          object.spec.nodeSelector['z0.dev/cpu-admit'] == 'true' &&
-         (!has(object.spec.nodeName) || object.spec.nodeName == 'mbp')) ||
+         (!has(object.spec.nodeName) || object.spec.nodeName == '${FLEET_LAPTOP_HOST}')) ||
         size(object.spec.containers) <= 2 && size(variables.init) <= 2 &&
         (object.spec.containers + variables.init).all(c,
           has(c.resources) && has(c.resources.limits) &&

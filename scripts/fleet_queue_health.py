@@ -1,4 +1,7 @@
-"""Reconcile Kueue admission with MBP health using optimistic API writes."""
+"""Reconcile Kueue admission with laptop health using optimistic API writes.
+
+Callers pass the laptop's Kubernetes node name (its host name, from the fleet registry).
+OWNED is the hold marker already stored on live ClusterQueues; it is an opaque token."""
 import json
 
 QUEUES = ("lanes", "bench-lanes")
@@ -17,9 +20,9 @@ def node_blocked(node):
                    for t in node.get("spec", {}).get("taints", [])))
 
 
-def recovery_ready(kc):
+def recovery_ready(kc, node_name):
     """Fresh Kubernetes gate for fleet-owned uncordon, ignoring only its cordon taint."""
-    node = json.loads(kc("get", "node", "mbp", "-o", "json").stdout)
+    node = json.loads(kc("get", "node", node_name, "-o", "json").stdout)
     conditions = {c["type"]: c["status"] for c in node.get("status", {}).get("conditions", [])}
     return (
         node.get("metadata", {}).get("annotations", {}).get("z0.dev/cordoned-by") == "fleet-health"
@@ -33,15 +36,15 @@ def recovery_ready(kc):
     )
 
 
-def reconcile(kc, unhealthy=False):
+def reconcile(kc, node_name, unhealthy=False):
     """Raise on transport/conflict errors; never claim a hold was applied on failure."""
     errors = []
     try:
-        node = json.loads(kc("get", "node", "mbp", "-o", "json").stdout)
+        node = json.loads(kc("get", "node", node_name, "-o", "json").stdout)
     except Exception as exc:
         # If node reads fail but queue writes still work, close admission anyway.
         node = {}
-        errors.append(f"mbp node health unavailable: {exc}")
+        errors.append(f"{node_name} node health unavailable: {exc}")
     blocked = unhealthy or node_blocked(node)
     result = {}
     for name in QUEUES:

@@ -14,8 +14,8 @@ spec.loader.exec_module(plan)
 def test_resolve_host_uses_stable_logical_id():
     fleet = {
         "hosts": {
-            "desktop": {"match_hostnames": ["0", "groot"]},
-            "mbp": {"match_hostnames": ["mbp"]},
+            "desktop": {"match_hostnames": ["0"]},
+            "laptop": {},
         }
     }
     host_id, _ = plan.resolve_host(fleet, "0")

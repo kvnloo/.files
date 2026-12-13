@@ -1,6 +1,6 @@
-# z0intelligence remote executor on groot (namespace hermes-lab).
+# z0intelligence remote executor on the desktop (namespace hermes-lab).
 # Mirrors the live spec first applied from kvnloo/hermes-k8s-lab#1 (kind-only repo),
-# so the groot copy is owned here next to the other k3s manifests.
+# so the desktop copy is owned here next to the other k3s manifests.
 #
 # QoS is Guaranteed (requests == limits). As Burstable with a 64Mi request, the
 # server and its runc:[2:INIT] ran at oom_score_adj 998, so under host memory
@@ -8,7 +8,7 @@
 # Killing them freed nothing. Guaranteed pods run at -997. Peak cgroup memory
 # measured 45 MiB, and the limits are unchanged, so this adds no new cap.
 #
-# Apply: KUBECONFIG=$HOME/.kube/k3s.yaml kubectl apply -f config/k3s/manifests/65-z0intelligence-executor.yaml
+# Apply: scripts/private-overlay render config/k3s/manifests/65-z0intelligence-executor.yaml | kubectl apply -f -
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -26,7 +26,7 @@ spec:
       automountServiceAccountToken: false
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
-      nodeSelector: {kubernetes.io/hostname: groot}
+      nodeSelector: {kubernetes.io/hostname: "${FLEET_DESKTOP_HOST}"}
       imagePullSecrets: [{name: ghcr-pull}]
       terminationGracePeriodSeconds: 125
       securityContext:
