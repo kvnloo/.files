@@ -48,4 +48,4 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-dark"
 nvim_colorscheme = "darcula-solid"
-wallpapers = "/mnt/zer0models/themes/omarchy/darcula/backgrounds"
+wallpapers = "omarchy/darcula/backgrounds"

@@ -48,5 +48,5 @@ color15 = "#ffe1e1"
 [extras]
 icon_theme = "Yaru-purple"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/saga/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/saga/backgrounds"
+preview = "omarchy/saga/preview.png"
+wallpapers = "omarchy/saga/backgrounds"

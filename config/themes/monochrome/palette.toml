@@ -48,4 +48,4 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "hi-color"
 nvim_colorscheme = "monochrome"
-wallpapers = "/mnt/zer0models/themes/omarchy/monochrome/backgrounds"
+wallpapers = "omarchy/monochrome/backgrounds"

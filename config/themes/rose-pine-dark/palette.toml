@@ -48,5 +48,5 @@ color15 = "#e0def4"
 [extras]
 icon_theme = "Yaru-blue"
 nvim_colorscheme = "rose-pine-main"
-preview = "/mnt/zer0models/themes/omarchy/rose-pine-dark/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/rose-pine-dark/backgrounds"
+preview = "omarchy/rose-pine-dark/preview.png"
+wallpapers = "omarchy/rose-pine-dark/backgrounds"

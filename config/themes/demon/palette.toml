@@ -48,5 +48,5 @@ color15 = "#e0d4c2"
 [extras]
 icon_theme = "Yaru-sage"
 nvim_colorscheme = "matteblack"
-preview = "/mnt/zer0models/themes/omarchy/demon/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/demon/backgrounds"
+preview = "omarchy/demon/preview.png"
+wallpapers = "omarchy/demon/backgrounds"

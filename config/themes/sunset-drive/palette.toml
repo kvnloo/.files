@@ -48,5 +48,5 @@ color15 = "#f8f8ff"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "sunsetdrive"
-preview = "/mnt/zer0models/themes/omarchy/sunset-drive/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/sunset-drive/backgrounds"
+preview = "omarchy/sunset-drive/preview.png"
+wallpapers = "omarchy/sunset-drive/backgrounds"

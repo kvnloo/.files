@@ -48,4 +48,4 @@ color15 = "#ffffff"
 [extras]
 icon_theme = "Yaru-red"
 nvim_colorscheme = "onedark"
-wallpapers = "/mnt/zer0models/themes/omarchy/pulsar/backgrounds"
+wallpapers = "omarchy/pulsar/backgrounds"

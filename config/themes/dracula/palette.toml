@@ -47,5 +47,5 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-purple"
-preview = "/mnt/zer0models/themes/omarchy/dracula/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/dracula/backgrounds"
+preview = "omarchy/dracula/preview.png"
+wallpapers = "omarchy/dracula/backgrounds"

@@ -48,5 +48,5 @@ color15 = "#d5d5d5"
 [extras]
 icon_theme = "Yaru-red"
 nvim_colorscheme = "ashen"
-preview = "/mnt/zer0models/themes/omarchy/dotrb/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/dotrb/backgrounds"
+preview = "omarchy/dotrb/preview.png"
+wallpapers = "omarchy/dotrb/backgrounds"

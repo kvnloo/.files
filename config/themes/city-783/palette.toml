@@ -48,5 +48,5 @@ color15 = "#eceff2"
 [extras]
 icon_theme = "Yaru-red"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/city-783/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/city-783/backgrounds"
+preview = "omarchy/city-783/preview.png"
+wallpapers = "omarchy/city-783/backgrounds"

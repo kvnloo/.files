@@ -25,15 +25,17 @@ From the repository root:
 The first run installs Nix and may ask you to log out once after adding your
 account to `nix-users`. Run the command again after logging back in.
 
-The profile defaults to `kvn@$(hostname)`. A host can be selected explicitly:
+The profile defaults to `kvn@<role>`: the host name is mapped to `laptop` or
+`desktop` through `FLEET_LAPTOP_HOST` / `FLEET_DESKTOP_HOST` in `.env.local`,
+and any other host name is used as is. A host can be selected explicitly:
 
 ```sh
-./config/nix/bootstrap-cachyos.sh mbp
+./config/nix/bootstrap-cachyos.sh laptop
 ./config/nix/bootstrap-cachyos.sh 0
 ```
 
 After bootstrap, apply changes with:
 
 ```sh
-home-manager switch --flake path:$HOME/workspace/.files/config/nix#kvn@mbp
+home-manager switch --flake path:$HOME/workspace/.files/config/nix#kvn@laptop
 ```

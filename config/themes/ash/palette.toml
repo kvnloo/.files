@@ -47,5 +47,5 @@ color15 = "#fafafa"
 
 [extras]
 icon_theme = "Yaru-grey"
-preview = "/mnt/zer0models/themes/omarchy/ash/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/ash/backgrounds"
+preview = "omarchy/ash/preview.png"
+wallpapers = "omarchy/ash/backgrounds"

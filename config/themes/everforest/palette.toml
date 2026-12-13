@@ -48,5 +48,5 @@ color15 = "#d3c6aa"
 [extras]
 icon_theme = "Yaru-sage"
 nvim_colorscheme = "everforest"
-preview = "/mnt/zer0models/themes/omarchy/everforest/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/everforest/backgrounds"
+preview = "omarchy/everforest/preview.png"
+wallpapers = "omarchy/everforest/backgrounds"

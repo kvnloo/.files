@@ -47,5 +47,5 @@ color15 = "#c2c2b0"
 
 [extras]
 icon_theme = "Yaru-wartybrown"
-preview = "/mnt/zer0models/themes/omarchy/miasma/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/miasma/backgrounds"
+preview = "omarchy/miasma/preview.png"
+wallpapers = "omarchy/miasma/backgrounds"

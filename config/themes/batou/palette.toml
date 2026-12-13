@@ -48,5 +48,5 @@ color15 = "#a4a4a4"
 [extras]
 icon_theme = "Yaru-yellow"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/batou/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/batou/backgrounds"
+preview = "omarchy/batou/preview.png"
+wallpapers = "omarchy/batou/backgrounds"

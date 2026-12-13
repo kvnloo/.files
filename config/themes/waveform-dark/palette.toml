@@ -47,4 +47,4 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-red-dark"
-wallpapers = "/mnt/zer0models/themes/omarchy/waveform-dark/backgrounds"
+wallpapers = "omarchy/waveform-dark/backgrounds"

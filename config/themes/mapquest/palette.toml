@@ -48,5 +48,5 @@ color15 = "#3c4747"
 [extras]
 icon_theme = "Yaru-wartybrown"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/mapquest/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/mapquest/backgrounds"
+preview = "omarchy/mapquest/preview.png"
+wallpapers = "omarchy/mapquest/backgrounds"

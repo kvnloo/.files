@@ -48,5 +48,5 @@ color15 = "#1c2d28"
 [extras]
 icon_theme = "Yaru-sage"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/harbor/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/harbor/backgrounds"
+preview = "omarchy/harbor/preview.png"
+wallpapers = "omarchy/harbor/backgrounds"

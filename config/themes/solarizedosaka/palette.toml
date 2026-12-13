@@ -47,4 +47,4 @@ color15 = "#fcf6e3"
 
 [extras]
 nvim_colorscheme = "solarized-osaka"
-wallpapers = "/mnt/zer0models/themes/omarchy/solarizedosaka/backgrounds"
+wallpapers = "omarchy/solarizedosaka/backgrounds"

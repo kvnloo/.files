@@ -47,5 +47,5 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-blue"
-preview = "/mnt/zer0models/themes/omarchy/arc-blueberry/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/arc-blueberry/backgrounds"
+preview = "omarchy/arc-blueberry/preview.png"
+wallpapers = "omarchy/arc-blueberry/backgrounds"

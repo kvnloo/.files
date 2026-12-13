@@ -47,5 +47,5 @@ color15 = "#e0d7c5"
 
 [extras]
 icon_theme = "Yaru-yellow"
-preview = "/mnt/zer0models/themes/omarchy/winslow/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/winslow/backgrounds"
+preview = "omarchy/winslow/preview.png"
+wallpapers = "omarchy/winslow/backgrounds"

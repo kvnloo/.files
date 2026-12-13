@@ -47,4 +47,4 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-yellow-dark"
-wallpapers = "/mnt/zer0models/themes/omarchy/infernium-dark/backgrounds"
+wallpapers = "omarchy/infernium-dark/backgrounds"

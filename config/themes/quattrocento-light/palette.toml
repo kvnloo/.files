@@ -47,5 +47,5 @@ color15 = "#1c150c"
 
 [extras]
 icon_theme = "Yaru-red"
-preview = "/mnt/zer0models/themes/omarchy/quattrocento-light/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/quattrocento-light/backgrounds"
+preview = "omarchy/quattrocento-light/preview.png"
+wallpapers = "omarchy/quattrocento-light/backgrounds"

@@ -48,5 +48,5 @@ color15 = "#cf223e"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "biscuit"
-preview = "/mnt/zer0models/themes/omarchy/biscuit-de-mar-dark/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/biscuit-de-mar-dark/backgrounds"
+preview = "omarchy/biscuit-de-mar-dark/preview.png"
+wallpapers = "omarchy/biscuit-de-mar-dark/backgrounds"

@@ -34,8 +34,9 @@ SCRIPT_COMMAND = re.compile(
 def _expand(raw: str) -> Path:
     path = os.path.expandvars(os.path.expanduser(raw.strip()))
     resolved = Path(path)
-    if not resolved.exists() and path.startswith("/home/kvn/workspace/.files/"):
-        resolved = Path("/workspace/.files") / path[len("/home/kvn/workspace/.files/") :]
+    prefix = f"{Path.home()}/workspace/.files/"
+    if not resolved.exists() and path.startswith(prefix):
+        resolved = ROOT / path[len(prefix) :]
     return resolved
 
 
@@ -58,10 +59,13 @@ def walk_hyprlang(entry: Path) -> tuple[list[dict], list[dict], list[str]]:
             return
         seen.add(real)
         rel = str(real)
-        try:
-            rel = str(real.relative_to(ROOT))
-        except ValueError:
-            pass
+        for base in (ROOT, Path.home() / "workspace/.files"):  # the in-repo name, even via a symlink
+            if path.absolute().is_relative_to(base):
+                rel = str(path.absolute().relative_to(base))
+                break
+        else:
+            if real.is_relative_to(ROOT):
+                rel = str(real.relative_to(ROOT))
         text = path.read_text()
         for number, raw in enumerate(text.splitlines(), 1):
             code, comment = _split_comment(raw)

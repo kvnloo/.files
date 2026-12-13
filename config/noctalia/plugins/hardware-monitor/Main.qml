@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs.Services.System
 
@@ -120,7 +121,8 @@ Item {
         return false;
       return path === "/" || path === "/workspace" || path.startsWith("/mnt/") || path.startsWith("/media/") || path.startsWith("/run/media/");
     });
-    const preferred = ["/", "/workspace", "/mnt/zer0models"];
+    // The storage mount comes from the local config (.env.local via environment.d).
+    const preferred = ["/", "/workspace", Quickshell.env("ZER0_STORAGE_ROOT") || ""];
     return paths.sort((left, right) => {
       const li = preferred.indexOf(left);
       const ri = preferred.indexOf(right);

@@ -48,5 +48,5 @@ color15 = "#22211d"
 [extras]
 icon_theme = "Yaru-sage"
 nvim_colorscheme = "aether"
-preview = "/mnt/zer0models/themes/omarchy/ristretto-light/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/ristretto-light/backgrounds"
+preview = "omarchy/ristretto-light/preview.png"
+wallpapers = "omarchy/ristretto-light/backgrounds"

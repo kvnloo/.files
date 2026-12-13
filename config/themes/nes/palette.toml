@@ -47,5 +47,5 @@ color15 = "#e7e7e4"
 
 [extras]
 icon_theme = "Yaru-grey"
-preview = "/mnt/zer0models/themes/omarchy/nes/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/nes/backgrounds"
+preview = "omarchy/nes/preview.png"
+wallpapers = "omarchy/nes/backgrounds"

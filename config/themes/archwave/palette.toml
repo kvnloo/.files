@@ -48,5 +48,5 @@ color15 = "#fef6ff"
 [extras]
 icon_theme = "Yaru-magenta"
 nvim_colorscheme = "tokyonight-moon"
-preview = "/mnt/zer0models/themes/omarchy/archwave/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/archwave/backgrounds"
+preview = "omarchy/archwave/preview.png"
+wallpapers = "omarchy/archwave/backgrounds"

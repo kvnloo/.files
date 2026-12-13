@@ -3,7 +3,7 @@
   "directives": [
     {
       "line": 9,
-      "directive": "plugin = /home/kvn/.local/share/hyprland/plugins/hyprglass/hyprglass.so",
+      "directive": "plugin = ~/.local/share/hyprland/plugins/hyprglass/hyprglass.so",
       "owner": "lua/appearance.lua"
     },
     {
@@ -833,7 +833,7 @@
     },
     {
       "line": 368,
-      "directive": "source = /home/kvn/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "directive": "source = ~/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "owner": "lua/rules.lua"
     },
     {
@@ -1681,10 +1681,10 @@
     {
       "line": 9,
       "path": "plugin",
-      "value": "/home/kvn/.local/share/hyprland/plugins/hyprglass/hyprglass.so",
+      "value": "~/.local/share/hyprland/plugins/hyprglass/hyprglass.so",
       "owner": "lua/appearance.lua",
       "proof": {
-        "expected": "plugin=/home/kvn/.local/share/hyprland/plugins/hyprglass/hyprglass.so",
+        "expected": "plugin=~/.local/share/hyprland/plugins/hyprglass/hyprglass.so",
         "source_tokens": [
           "plugin"
         ],
@@ -4769,10 +4769,10 @@
     {
       "line": 368,
       "path": "source",
-      "value": "/home/kvn/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
+      "value": "~/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
       "owner": "lua/rules.lua",
       "proof": {
-        "expected": "source=/home/kvn/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
+        "expected": "source=~/workspace/.files/config/hermes-liquid-glass/hypr/liquid-glass.conf",
         "source_tokens": [
           "hyprglass_disabled"
         ],

@@ -47,5 +47,5 @@ color15 = "#ffcead"
 
 [extras]
 icon_theme = "Yaru-blue"
-preview = "/mnt/zer0models/themes/omarchy/ethereal/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/ethereal/backgrounds"
+preview = "omarchy/ethereal/preview.png"
+wallpapers = "omarchy/ethereal/backgrounds"

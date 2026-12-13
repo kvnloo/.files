@@ -12,6 +12,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BRIGHTNESS_PANEL_SOURCE = ROOT / "config/noctalia/overlays/BrightnessPanel.qml"
 SYSTEM_MONITOR_SOURCE = ROOT / "config/noctalia/overlays/SystemMonitorCard.qml"
+DSP_CONF = ROOT / "config/pipewire/pipewire.conf.d/10-headphone-dsp.conf"
 SOURCE = Path("/etc/xdg/quickshell/noctalia-shell")
 TARGET = Path.home() / ".config/quickshell/noctalia-shell"
 AUDIO_OVERRIDE = Path("Modules/Panels/Audio/AudioPanel.qml")
@@ -83,13 +84,13 @@ def customize_audio_panel(text: str) -> str:
 
     FileView {
       id: dspConfigFile
-      path: "/home/kvn/workspace/.files/config/pipewire/pipewire.conf.d/10-headphone-dsp.conf"
+      path: "@DSP_CONF@"
       printErrors: false
       watchChanges: true
       onFileChanged: reload()
       onLoaded: panelContent.parseDspFilterChains(text())
     }
-""",
+""".replace("@DSP_CONF@", str(DSP_CONF)),
     )
     text = replace_once(
         text,

@@ -47,5 +47,5 @@ color15 = "#e0e8ff"
 
 [extras]
 icon_theme = "Yaru-blue"
-preview = "/mnt/zer0models/themes/omarchy/fuchsblau/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/fuchsblau/backgrounds"
+preview = "omarchy/fuchsblau/preview.png"
+wallpapers = "omarchy/fuchsblau/backgrounds"

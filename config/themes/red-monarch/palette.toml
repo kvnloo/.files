@@ -48,5 +48,5 @@ color15 = "#ffeaf2"
 [extras]
 icon_theme = "Yaru-red"
 nvim_colorscheme = "monarch"
-preview = "/mnt/zer0models/themes/omarchy/red-monarch/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/red-monarch/backgrounds"
+preview = "omarchy/red-monarch/preview.png"
+wallpapers = "omarchy/red-monarch/backgrounds"

@@ -47,5 +47,5 @@ color15 = "#c5e6c6"
 
 [extras]
 icon_theme = "Yaru-olive-dark"
-preview = "/mnt/zer0models/themes/omarchy/matrix/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/matrix/backgrounds"
+preview = "omarchy/matrix/preview.png"
+wallpapers = "omarchy/matrix/backgrounds"

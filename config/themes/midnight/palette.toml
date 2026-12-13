@@ -47,5 +47,5 @@ color15 = "#ffffff"
 
 [extras]
 icon_theme = "Yaru-prussiangreen"
-preview = "/mnt/zer0models/themes/omarchy/midnight/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/midnight/backgrounds"
+preview = "omarchy/midnight/preview.png"
+wallpapers = "omarchy/midnight/backgrounds"

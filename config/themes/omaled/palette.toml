@@ -48,5 +48,5 @@ color15 = "#f6cacc"
 [extras]
 icon_theme = "Yaru-red"
 nvim_colorscheme = "ashen"
-preview = "/mnt/zer0models/themes/omarchy/omaled/preview.png"
-wallpapers = "/mnt/zer0models/themes/omarchy/omaled/backgrounds"
+preview = "omarchy/omaled/preview.png"
+wallpapers = "omarchy/omaled/backgrounds"

@@ -13,7 +13,7 @@ EVIDENCE=${HYPR_LUA_EVIDENCE_DIR:-"$ROOT/.artifacts/hypr-lua-isolated-$(date +%Y
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 HOST_WAYLAND=${WAYLAND_DISPLAY:-wayland-1}
 HOST_HISS=${HYPRLAND_INSTANCE_SIGNATURE:-}
-PLUGIN=${HYPR_LUA_PLUGIN:-/home/kvn/.local/share/hyprland/plugins/hyprglass/hyprglass.so}
+PLUGIN=${HYPR_LUA_PLUGIN:-$HOME/.local/share/hyprland/plugins/hyprglass/hyprglass.so}
 NESTED_HISS=""
 NESTED_WAYLAND=""
 NESTED_PID=""
@@ -132,7 +132,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-readlink -f /home/kvn/.config/hypr/hyprland.conf >"$EVIDENCE/live-selection.txt"
+readlink -f "$HOME/.config/hypr/hyprland.conf" >"$EVIDENCE/live-selection.txt"
 host_hypr -j monitors all >"$EVIDENCE/live-monitors.json"
 host_hypr -j workspaces >"$EVIDENCE/live-workspaces.json"
 host_hypr -j workspacerules >"$EVIDENCE/live-workspacerules.json"
