@@ -23,9 +23,11 @@ printf 'CURRENT_PROFILE="clean"\nCURRENT_RATE="48000"\n' > .state
 ```
 
 Use the local config directory as CamillaDSP's working directory so the FIR
-paths resolve. For launch at login, adapt `com.camilladsp.daemon.plist` to your
-home directory and desired startup profile before installing it in
-`~/Library/LaunchAgents`. Once CamillaDSP is running and the DAC is available,
+paths resolve. `install.sh` renders `camillagui.example.yml` and
+`com.camilladsp.daemon.example.plist` with your `$HOME` into the gitignored
+`camillagui.local.yml` and `com.camilladsp.daemon.local.plist`. For launch at login,
+set the startup profile in the rendered plist and copy it to
+`~/Library/LaunchAgents/com.camilladsp.daemon.plist`. Once CamillaDSP is running and the DAC is available,
 select BlackHole 2ch as the default macOS output.
 
 The bundled FIR rates are 44.1, 48, 96, 192 and 384 kHz. Clean, Crossfeed and

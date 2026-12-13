@@ -148,11 +148,22 @@ cd ~/workspace/.files
 ./scripts/onboard status --json
 ```
 
+## Private network overlay
+
+Tailnet addresses and the tailnet name are not in this public repo. Scripts, units and
+deploy tools read them from `~/.config/dotfiles/private.env` and
+`~/.config/dotfiles/hosts.private.yaml` (directory overridable with
+`DOTFILES_PRIVATE_DIR`; both files are git-ignored). Start from
+`config/private.example.env` and `config/hosts.private.example.yaml`, then run
+`scripts/private-overlay check`. A missing key stops the reader with a message naming
+it. See [MIGRATION.md](../MIGRATION.md) for the units to restart after deploy.
+
 ## Tern remote reconnection
 
-Groot uses Tern's system `tern-remote.service`, installed by Tern and enabled
-at boot. The phone connects as `kvn@0.taila30dc.ts.net`; incoming SSH to the
-phone uses its PRoot account, `root`, not `kvn`. Keep the existing host keys
+The desktop uses Tern's system `tern-remote.service`, installed by Tern and enabled
+at boot. The phone connects as `<user>@0.<tailnet>.ts.net` (your login; the tailnet's
+MagicDNS suffix is `TAILNET_DOMAIN` in `.env.local`); incoming SSH to the phone uses
+its PRoot account, `root`, not `<user>`. Keep the existing host keys
 and access policy. Never replace a pin merely because a connection fails.
 
 Tern updates replace `~/.local/bin/tern`. A remote service still running the

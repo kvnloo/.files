@@ -1,4 +1,12 @@
 """Keep operator-machine checks separate from the clean-runner suite."""
+import os
+from pathlib import Path
+
+# The clean-runner suite reads the committed examples as its local config, never the
+# operator's real .env.local (machine values stay out of test output and assertions).
+REPO = Path(__file__).resolve().parents[1]
+LOCAL_CONFIG = {"DOTFILES_LOCAL_ENV": REPO / ".env.example",
+                "DOTFILES_LOCAL_HOSTS": REPO / "config/hosts.example.yaml"}
 
 
 def pytest_addoption(parser):
@@ -11,6 +19,8 @@ def pytest_addoption(parser):
 
 
 def pytest_configure(config):
+    if not config.getoption("--run-live-system"):
+        os.environ.update({key: str(path) for key, path in LOCAL_CONFIG.items()})
     config.addinivalue_line(
         "markers",
         "live_system: checks deployed host state or real provider accounts (explicit opt-in)",

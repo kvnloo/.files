@@ -6,16 +6,16 @@
     <string>com.camilladsp.daemon</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/kvn/.local/bin/camilladsp</string>
+        <string>$HOME/.local/bin/camilladsp</string>
         <string>-p</string>
         <string>1234</string>
         <string>-l</string>
         <string>info</string>
         <string>-o</string>
-        <string>/Users/kvn/.local/share/camilladsp/camilladsp.log</string>
+        <string>$HOME/.local/share/camilladsp/camilladsp.log</string>
         <string>-s</string>
-        <string>/Users/kvn/.local/share/camilladsp/statefile.yml</string>
-        <string>/Users/kvn/.config/camilladsp/configs/camilladsp-crossfeed-44100.yml</string>
+        <string>$HOME/.local/share/camilladsp/statefile.yml</string>
+        <string>$HOME/.config/camilladsp/configs/camilladsp-crossfeed-44100.yml</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -24,10 +24,10 @@
     <key>ProcessType</key>
     <string>Interactive</string>
     <key>WorkingDirectory</key>
-    <string>/Users/kvn/.config/camilladsp</string>
+    <string>$HOME/.config/camilladsp</string>
     <key>StandardOutPath</key>
-    <string>/Users/kvn/.local/share/camilladsp/stdout.log</string>
+    <string>$HOME/.local/share/camilladsp/stdout.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/kvn/.local/share/camilladsp/stderr.log</string>
+    <string>$HOME/.local/share/camilladsp/stderr.log</string>
 </dict>
 </plist>

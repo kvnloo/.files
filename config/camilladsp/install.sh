@@ -26,12 +26,18 @@ echo ""
 echo "[1/5] Symlinking configuration..."
 mkdir -p "$CDSP_CONFIG"
 
-# Symlink the entire config directory contents
+# Render the home-specific templates (*.example.*) into gitignored *.local.* files.
+render() { sed "s|\$HOME|$HOME|g" "$SCRIPT_DIR/$1" > "$SCRIPT_DIR/$2"; echo "  → $2 (rendered)"; }
+render camillagui.example.yml camillagui.local.yml
+render com.camilladsp.daemon.example.plist com.camilladsp.daemon.local.plist
+
+# Symlink the entire config directory contents (the rendered GUI config keeps its plain name)
 for f in "$SCRIPT_DIR"/*.yml "$SCRIPT_DIR"/*.sh; do
     [[ -f "$f" ]] || continue
     name="$(basename "$f")"
-    ln -sf "$f" "$CDSP_CONFIG/$name"
-    echo "  → $name"
+    case $name in *.example.yml) continue ;; esac
+    ln -sf "$f" "$CDSP_CONFIG/${name/.local.yml/.yml}"
+    echo "  → ${name/.local.yml/.yml}"
 done
 
 # Symlink coefficients directory
@@ -102,7 +108,7 @@ echo "     SwitchAudioSource -s 'BlackHole 2ch'"
 echo "  4. Start CamillaDSP:"
 echo "     camilladsp -p 1234 ~/.config/camilladsp/configs/camilladsp-96000.yml"
 echo "  5. (Optional) Install launchd service for auto-start:"
-echo "     cp $SCRIPT_DIR/com.camilladsp.daemon.plist ~/Library/LaunchAgents/"
+echo "     cp $SCRIPT_DIR/com.camilladsp.daemon.local.plist ~/Library/LaunchAgents/com.camilladsp.daemon.plist"
 echo "     launchctl load ~/Library/LaunchAgents/com.camilladsp.daemon.plist"
 echo ""
 echo "Profile switching:"

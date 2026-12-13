@@ -119,6 +119,10 @@ run_core_links() {
     printf '  linked ~/workspace -> /workspace\n'
   fi
 
+  # Local config (.env.local, gitignored): one file for scripts, systemd units and the
+  # user manager. Skipped until the file exists; see .env.example.
+  onboard_link "$repo/.env.local" "$HOME/.config/dotfiles/private.env"
+  onboard_link "$repo/.env.local" "$HOME/.config/environment.d/00-dotfiles-local.conf"
   onboard_link "$repo/.gitconfig" "$HOME/.gitconfig"
   onboard_link "$repo/config/zsh/.zshenv" "$HOME/.zshenv"
   onboard_link "$repo/config/zsh/.zshrc" "$HOME/.zshrc"

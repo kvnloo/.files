@@ -5,7 +5,7 @@
 
 Personal Linux/macOS **agent-native** dotfiles for Hyprland, tmux, shells, audio DSP, agent tooling, and related desktop helpers.
 
-**Author:** Kevin Rajan ([kvnloo](https://github.com/kvnloo)) · Contact: [dev@ek.vin](mailto:dev@ek.vin)
+**Author:** [kvnloo](https://github.com/kvnloo)
 
 Showcase site: **[https://kvnloo.github.io/.files/](https://kvnloo.github.io/.files/)**
 
@@ -48,7 +48,7 @@ Useful commands:
 commands also enter `agent-launch omp`, not just new shell starts. The payload is
 checksum-verified against Tern's installed state and copied into an immutable
 SHA-256 release; `~/.local/lib/files-tern-omp/current` selects it atomically.
-On groot the payload bytes live under `/mnt/zer0models/releases/files-tern-omp`.
+On the desktop the payload bytes live under `$ZER0_STORAGE_ROOT/releases/files-tern-omp`.
 No running executable inode, daemon, pane or desktop is changed or restarted.
 
 **Update ownership changes explicitly:** .files owns the live OMP entry points.
@@ -126,10 +126,10 @@ one-line stale warning. Unit replacements have backups under
 Socket-activated memory MCP instances use a pinned source release and
 `CollectMode=inactive-or-failed`; client disconnects are handled by the server,
 not hidden with a successful-exit-status override. Telemetry snapshot scratch
-is `/mnt/zer0models/tmp/agent-telemetry-refresh`, on the same Btrfs filesystem as
+is `$ZER0_STORAGE_ROOT/tmp/agent-telemetry-refresh`, on the same Btrfs filesystem as
 the large OpenCode database so reflink snapshots do not become full cross-volume
 copies. New artifact controller releases live under
-`/mnt/zer0models/releases/artifact-leases/<commit>` with home-directory aliases;
+`$ZER0_STORAGE_ROOT/releases/artifact-leases/<commit>` with home-directory aliases;
 existing running releases are not moved.
 
 ## What this repo configures
@@ -171,4 +171,4 @@ Do not copy account credentials or desktop state into a CI runner.
 
 ## License
 
-[MIT](LICENSE) © Kevin Rajan (kvnloo)
+[MIT](LICENSE) © kvnloo
