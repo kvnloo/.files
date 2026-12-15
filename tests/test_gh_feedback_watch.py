@@ -458,19 +458,37 @@ def test_sla_alert_threshold_dedup_cache_and_retrigger(tmp_path, monkeypatch):
     def fake_live(repo, num, ts):
         live_calls.append((repo, num))
         if repo == "BabylonJS/Babylon.js":
-            return False  # open & unanswered
+            return False, True  # our own PR, open & unanswered
         if repo == "neovim/neovim":
-            return True   # already answered/approved
-        return None       # cache unavailable
+            return True, True   # already answered/approved
+        if repo == "derekross/omamobile":
+            return False, False  # third-party PR with CHANGES_REQUESTED to someone else!
+        if repo == "IfcOpenShell/IfcOpenShell":
+            return False, False  # third-party PR with stale pre-12-11 complaint class in log!
+        return None, None        # cache unavailable
 
-    monkeypatch.setattr(mod, "_thread_answered_live", fake_live)
+    # Also include third-party CHANGES_REQUESTED & stale pre-12-11 complaint rows to prove 0 false alarms
+    rows.extend([
+        {"id": "review:7", "at": t_old, "repo": "derekross/omamobile", "number": 1354, "title": "other PR",
+         "reason": "mention", "kind": "review", "author": "derekross", "class": "feedback", "own_thread": False,
+         "review_state": "CHANGES_REQUESTED", "url": "https://github.com/derekross/omamobile/pull/1354#r7",
+         "body": "Two points before merge."},
+        {"id": "comment:8", "at": t_old, "repo": "IfcOpenShell/IfcOpenShell", "number": 10484, "title": "third-party",
+         "reason": "comment", "kind": "comment", "author": "brunopostle", "class": "complaint", "own_thread": False,
+         "review_state": None, "url": "https://github.com/IfcOpenShell/IfcOpenShell/pull/10484#c8",
+         "body": "_Written with the help of an AI coding tool._ Looks good!"},
+    ])
+    (tmp_path / "feedback.jsonl").write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
 
-    # 1. First pass: alerts ONLY BabylonJS#19378 in 1 batched message, skips fresh/P3 without API calls
+    monkeypatch.setattr(mod, "_thread_live_status", fake_live)
+
+    # 1. First pass: alerts ONLY BabylonJS#19378 in 1 batched message, skips fresh/P3/third-party/stale-log
     res1 = mod.run_sla_alert(sla_hours=4.0, cooldown_hours=24.0, days=14, dry_run=False)
     assert res1["due_count"] == 1 and res1["sent"] is True
     assert res1["items"][0]["repo"] == "BabylonJS/Babylon.js"
     assert ("langchain-ai/design-agent", 104) not in live_calls  # pre-filtered before API call
     assert ("foo/chatter", 8) not in live_calls                  # P3 pre-filtered before API call
+    assert ("IfcOpenShell/IfcOpenShell", 10484) not in live_calls  # re-classified as P3 feedback -> 0 API call!
     assert len(sent_log.read_text().splitlines()) == 1
 
     # 2. Immediate repeat pass: BabylonJS deduped (cooldown) AND neovim cached in sla_resolved (0 API calls for both!)

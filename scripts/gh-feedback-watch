@@ -442,14 +442,16 @@ def _is_actionable_row(r):
     return False
 
 
-def _thread_answered_live(repo, num, since_ts):
-    """Check via ghcache whether `repo#num` is still open and whether ME replied or pushed after `since_ts`."""
+def _thread_live_status(repo, num, since_ts):
+    """Check via ghcache whether `repo#num` is answered/closed and whether ME authored it.
+    Returns `(answered, is_own)` where `answered` is True (closed/replied/approved), False (open & unanswered),
+    or None (ghcache unavailable)."""
     try:
         _, _, issue = get(f"/repos/{repo}/issues/{num}")
     except (urllib.error.HTTPError, CacheDown):
-        return None  # unknown; keep item visible rather than silently dropping it
+        return None, None  # unknown; never false-alarm
     if not isinstance(issue, dict) or issue.get("state") != "open":
-        return True  # closed/merged: no longer owed
+        return True, None  # closed/merged: no longer owed
     is_own = ((issue.get("user") or {}).get("login") or "").lower() == ME.lower()
     is_pr = "pull_request" in issue
     latest_me = ""
@@ -492,10 +494,37 @@ def _thread_answered_live(repo, num, since_ts):
                             and rv.get("author_association") in ("MEMBER", "OWNER", "COLLABORATOR")
                             and (rv.get("submitted_at") or "") > since_ts
                             and (not head_sha or rv.get("commit_id") == head_sha)):
-                        return True
+                        return True, is_own
             except (urllib.error.HTTPError, CacheDown):
                 pass
-    return bool(latest_me and latest_me > since_ts)
+    return bool(latest_me and latest_me > since_ts), is_own
+
+
+def _thread_answered_live(repo, num, since_ts):
+    """Backwards-compatible helper returning only `answered` (True/False/None)."""
+    answered, _ = _thread_live_status(repo, num, since_ts)
+    return answered
+
+
+def _classify_thread_rows(rows, is_own):
+    """Re-classify a thread's logged rows under current rules and true `is_own` (ignores stale log classes)."""
+    classes = set()
+    changes_req = False
+    for r in rows:
+        rs = r.get("review_state")
+        if is_own and rs == "CHANGES_REQUESTED":
+            changes_req = True
+        cls, _ = classify(r.get("body"), rs if is_own else None,
+                          "author" if is_own else ("mention" if MENTION.search(r.get("body") or "") else "comment"),
+                          own_thread=is_own)
+        classes.add(cls)
+    prio = (
+        0 if "complaint" in classes else
+        1 if changes_req else
+        2 if "correction" in classes else
+        3
+    )
+    return sorted(classes), changes_req, prio
 
 
 def compute_owed(days=14, upstream_only=False, live=True):
@@ -521,16 +550,17 @@ def compute_owed(days=14, upstream_only=False, live=True):
             "repo": r["repo"], "number": int(r["number"]), "title": r.get("title") or "",
             "latest_at": "", "changes_requested": False, "classes": set(),
             "authors": [], "latest_url": "", "latest_body": "", "own_thread": False,
+            "_rows": [],
         })
+        entry["_rows"].append(r)
         if r.get("review_state") == "CHANGES_REQUESTED":
             entry["changes_requested"] = True
         if r.get("own_thread") or r.get("reason") == "author":
             entry["own_thread"] = True
+        # Re-classify with current rules (never blindly trust stale pre-fix r["class"] from old log rows)
         cls, hit = classify(r.get("body"), r.get("review_state"), r.get("reason"),
-                            own_thread=entry["own_thread"])
+                            own_thread=entry["own_thread"] or r.get("review_state") == "CHANGES_REQUESTED")
         entry["classes"].add(cls)
-        if r.get("class"):
-            entry["classes"].add(r["class"])
         if r.get("author") and r["author"] not in entry["authors"]:
             entry["authors"].append(r["author"])
         if r.get("at", "") >= entry["latest_at"]:
@@ -542,7 +572,9 @@ def compute_owed(days=14, upstream_only=False, live=True):
 
     out = []
     for entry in by_thread.values():
+        t_rows = entry.pop("_rows")
         live_verified = False
+        is_own = entry["own_thread"]
         if live:
             answered = _thread_answered_live(entry["repo"], entry["number"], entry["latest_at"])
             if answered is True:
@@ -556,9 +588,10 @@ def compute_owed(days=14, upstream_only=False, live=True):
             2 if "correction" in entry["classes"] else
             3
         )
+        entry["_rows_summary"] = t_rows
         out.append(entry)
-    out.sort(key=lambda x: (x["priority"], x["latest_at"]), reverse=False)
-    # Within same priority, newest first
+    for e in out:
+        e.pop("_rows_summary", None)
     out.sort(key=lambda x: x["latest_at"], reverse=True)
     out.sort(key=lambda x: x["priority"])
     return out
@@ -584,14 +617,32 @@ def cmd_owed(days=14, upstream_only=False, live=True, as_json=False):
 def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS_DEFAULT,
                   days=14, dry_run=False):
     """Find live-verified upstream P0-P2 inbox items sitting unaddressed >= `sla_hours`,
-    deduplicated by `cooldown_hours`, and deliver ONE batched Telegram alert via `notify()`.
-    Pre-filters in memory and caches resolved threads (`sla_resolved`) so steady-state ticks make ~0 API calls."""
+    deduplicated by `cooldown_hours`, and deliver ONE batched Telegram alert via `z0-phone-notify`.
+    Re-classifies under true live `is_own` authorship so stale pre-fix log labels and third-party
+    CHANGES_REQUESTED reviews never false-alarm."""
     t0 = now()
+    cutoff = iso(t0 - timedelta(days=float(days)))
+    rows_by_thread = {}
+    if LOG.exists():
+        for line in LOG.read_text().splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if r.get("at", "") < cutoff:
+                continue
+            if (r.get("repo") or "").lower().startswith(ME.lower() + "/"):
+                continue
+            if not _is_actionable_row(r):
+                continue
+            rows_by_thread.setdefault((r["repo"], int(r["number"])), []).append(r)
+
     candidates = compute_owed(days=days, upstream_only=True, live=False)
 
     state = load(STATE, {})
     alerted = dict(state.get("sla_alerted", {}))
     resolved = dict(state.get("sla_resolved", {}))
+    own_threads = dict(state.get("own_threads", {}))
     sla_delta = timedelta(hours=float(sla_hours))
     cd_delta = timedelta(hours=float(cooldown_hours))
 
@@ -603,7 +654,7 @@ def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS
         if age < sla_delta:
             continue
         key = f"{it['repo']}#{it['number']}"
-        # Skip threads already verified closed/answered at this exact latest_at (0 API calls)
+        # Skip threads already verified closed/answered/non-blocker at this exact latest_at (0 API calls)
         if resolved.get(key) == it["latest_at"]:
             continue
         # Skip threads already alerted for this exact latest_at within cooldown (0 API calls)
@@ -612,15 +663,40 @@ def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS
             prev_at = parse(prev["at"]) if prev.get("at") else None
             if prev_at and (t0 - prev_at) < cd_delta:
                 continue
-        # Only now hit ghcache for live open/answered verification
-        answered = _thread_answered_live(it["repo"], it["number"], it["latest_at"])
+        # Live open/answered + true authorship check via ghcache
+        answered, is_own = _thread_live_status(it["repo"], it["number"], it["latest_at"])
+        if is_own is not None:
+            own_threads[key] = is_own
         if answered is True:
             resolved[key] = it["latest_at"]
             continue
         if answered is not False:
             continue  # live_verified=False (ghcache hold/error): do not false-alarm
+        # Re-classify with TRUE `is_own` authorship so third-party CHANGES_REQUESTED & stale labels drop cleanly
+        true_own = bool(is_own) if is_own is not None else bool(it.get("own_thread"))
+        t_rows = rows_by_thread.get((it["repo"], it["number"]), [])
+        if t_rows:
+            classes, changes_req, prio = _classify_thread_rows(t_rows, true_own)
+            it["own_thread"] = true_own
+            it["classes"] = classes
+            it["changes_requested"] = changes_req
+            it["priority"] = prio
+            if prio > 2:
+                resolved[key] = it["latest_at"]
+                continue
+            # On someone else's thread, require the LATEST unanswered comment itself to be aimed at us
+            if not true_own:
+                latest_rows = [r for r in t_rows if r.get("at") == it["latest_at"]]
+                if not any(MENTION.search(r.get("body") or "") and
+                           classify(r.get("body"), None, "mention", own_thread=False)[0] in ("complaint", "correction")
+                           for r in latest_rows):
+                    resolved[key] = it["latest_at"]
+                    continue
         it["live_verified"] = True
         due.append((it, age))
+
+    due.sort(key=lambda x: x[0]["latest_at"], reverse=True)
+    due.sort(key=lambda x: x[0]["priority"])
 
     result = {
         "checked_at": iso(t0), "sla_hours": float(sla_hours),
@@ -632,6 +708,7 @@ def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS
             state = load(STATE, {})
             state["last_sla_check"] = iso(t0)
             state["sla_resolved"] = dict(list(resolved.items())[-1000:])
+            state["own_threads"] = dict(list(own_threads.items())[-3000:])
             save(STATE, state)
         return result
 
@@ -686,6 +763,7 @@ def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS
     state = load(STATE, {})
     state["last_sla_check"] = iso(t0)
     state["sla_resolved"] = dict(list(resolved.items())[-1000:])
+    state["own_threads"] = dict(list(own_threads.items())[-3000:])
     notify_failed = list(state.get("notify_failed", []))
     if receipt["ok"]:
         result["sent"] = True
