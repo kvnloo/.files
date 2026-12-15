@@ -4,6 +4,7 @@
   gh-feedback-watch poll            one poll (systemd timer, every 60 s; 304s are free)
   gh-feedback-watch backfill HOURS  scan the last HOURS of participating threads, no phone pings
   gh-feedback-watch status [--json] open backoffs + recent feedback
+  gh-feedback-watch doctor [--json] verify all inbox-watcher invariants (poll freshness, notify sink, receipts)
   gh-feedback-watch owed [--days N] [--upstream-only] [--offline] [--json]
                                     unanswered human reviews/pings on open PRs & mentions across all repos
   gh-feedback-watch followups        queue replies needing a recheck/answer for the HUP loop
@@ -30,7 +31,9 @@ ME = "kvnloo"
 DIR = Path.home() / ".z0int/state/gh-feedback"
 STATE, LOG, BACKOFF = DIR / "state.json", DIR / "feedback.jsonl", DIR / "BACKOFF.json"
 LESSONS, DIGEST, OWED = DIR / "lessons.md", DIR / "digest.md", DIR / "owed.json"
+RECEIPTS = DIR / "notify_receipts.jsonl"
 NOTIFY = Path.home() / ".local/bin/z0-phone-notify"
+POLL_FRESH_MAX = timedelta(minutes=15)
 
 COMPLAINT = re.compile(
     r"\b((ai|llm|gpt|claude|machine)[- ]?(generated|written|authored|slop\b|spam)|"
@@ -263,12 +266,34 @@ def thread_items(n, since, own_threads=None):
 
 
 def notify(item):
+    """Deliver phone ping and record a durable receipt; never silently swallow non-zero exits."""
     cls = "critical" if item["class"] == "complaint" else "decision"
     title = f"GH {item['class']}: {item['repo']}#{item['number']} @{item['author']}"
     text = re.sub(r"\s+", " ", item["body"])[:220] + f"  {item['url']}"
-    if NOTIFY.exists():
-        subprocess.run([str(NOTIFY), "gh-feedback", title, text], timeout=60,
-                       env=dict(os.environ, CIRCADIAN_CLASS=cls), capture_output=True)
+    receipt = {
+        "at": iso(now()), "id": item.get("id"), "repo": item.get("repo"),
+        "number": item.get("number"), "class": item.get("class"),
+        "ok": False, "rc": None, "err": "",
+    }
+    if not NOTIFY.exists():
+        receipt["err"] = f"notifier missing: {NOTIFY}"
+    else:
+        try:
+            r = subprocess.run([str(NOTIFY), "gh-feedback", title, text], timeout=60,
+                               env=dict(os.environ, CIRCADIAN_CLASS=cls),
+                               capture_output=True, text=True)
+            receipt["rc"] = r.returncode
+            receipt["ok"] = (r.returncode == 0)
+            if not receipt["ok"]:
+                receipt["err"] = (r.stderr or r.stdout or f"exit {r.returncode}").strip()[:300]
+        except Exception as e:
+            receipt["err"] = str(e)[:300]
+    RECEIPTS.parent.mkdir(parents=True, exist_ok=True)
+    with RECEIPTS.open("a") as f:
+        f.write(json.dumps(receipt) + "\n")
+    if not receipt["ok"]:
+        print(f"NOTIFY_FAILED {item['repo']}#{item['number']} rc={receipt['rc']}: {receipt['err']}", file=sys.stderr)
+    return receipt
 
 
 def record(items, ping):
@@ -277,6 +302,7 @@ def record(items, ping):
     state = load(STATE, {})
     seen = set(state.get("seen", []))
     backoff = load(BACKOFF, {})
+    notify_failed = list(state.get("notify_failed", []))
     fresh = [i for i in items if i["id"] not in seen]
     with LOG.open("a") as f:
         for i in sorted(fresh, key=lambda x: x["at"]):
@@ -286,10 +312,16 @@ def record(items, ping):
                 backoff.setdefault(i["repo"], {"since": i["at"], "items": []})["items"].append(
                     {"url": i["url"], "author": i["author"], "hit": i["hit"], "at": i["at"]})
             if ping and i["class"] in ("complaint", "correction"):
-                notify(i)
+                rec = notify(i)
+                if rec["ok"]:
+                    notify_failed = []
+                else:
+                    notify_failed.append({"at": rec["at"], "id": rec["id"], "repo": rec["repo"],
+                                          "number": rec["number"], "err": rec["err"]})
     save(BACKOFF, backoff)
     state = load(STATE, {})          # re-read: cursor may have been saved meanwhile
     state["seen"] = sorted(seen)[-5000:]
+    state["notify_failed"] = notify_failed[-50:]
     save(STATE, state)
     write_digest()
     for i in fresh:
@@ -427,6 +459,7 @@ def _thread_answered_live(repo, num, since_ts):
         except (urllib.error.HTTPError, CacheDown):
             pass
         if is_own:
+            head_sha = None
             try:
                 _, _, pr = get(f"/repos/{repo}/pulls/{num}")
                 head_sha = ((pr or {}).get("head") or {}).get("sha")
@@ -435,6 +468,17 @@ def _thread_answered_live(repo, num, since_ts):
                     cts = (((commit or {}).get("commit") or {}).get("committer") or {}).get("date") or ""
                     if cts > latest_me:
                         latest_me = cts
+            except (urllib.error.HTTPError, CacheDown):
+                pass
+            # If a repo member/collaborator/owner APPROVED current head after `since_ts`, prior alert is resolved.
+            try:
+                revs, _ = pages(f"/repos/{repo}/pulls/{num}/reviews?per_page=100")
+                for rv in revs:
+                    if (rv.get("state") == "APPROVED"
+                            and rv.get("author_association") in ("MEMBER", "OWNER", "COLLABORATOR")
+                            and (rv.get("submitted_at") or "") > since_ts
+                            and (not head_sha or rv.get("commit_id") == head_sha)):
+                        return True
             except (urllib.error.HTTPError, CacheDown):
                 pass
     return bool(latest_me and latest_me > since_ts)
@@ -484,10 +528,13 @@ def compute_owed(days=14, upstream_only=False, live=True):
 
     out = []
     for entry in by_thread.values():
+        live_verified = False
         if live:
             answered = _thread_answered_live(entry["repo"], entry["number"], entry["latest_at"])
             if answered is True:
                 continue
+            live_verified = (answered is False)
+        entry["live_verified"] = live_verified
         entry["classes"] = sorted(entry["classes"])
         entry["priority"] = (
             0 if "complaint" in entry["classes"] else
@@ -515,8 +562,65 @@ def cmd_owed(days=14, upstream_only=False, live=True, as_json=False):
     for it in items:
         tag = "CHANGES_REQ" if it["changes_requested"] else (",".join(it["classes"]) or "feedback")
         who = ",".join(f"@{a}" for a in it["authors"][-3:])
-        print(f"[P{it['priority']} {tag:11}] {it['latest_at']} {it['repo']}#{it['number']} {who}  {it['latest_url']}")
+        ver = "" if it.get("live_verified") else " [UNVERIFIED-CACHE]"
+        print(f"[P{it['priority']} {tag:11}] {it['latest_at']} {it['repo']}#{it['number']} {who}{ver}  {it['latest_url']}")
         print(f"    {it['latest_body'][:180]}")
+
+
+def check_invariants():
+    """Verify all inbox-watcher invariants (read-only, zero outbound sends)."""
+    state = load(STATE, {})
+    checks = {}
+
+    # I-1: Poll freshness
+    lp = state.get("last_poll")
+    if not lp:
+        checks["poll_fresh"] = {"ok": False, "detail": "no last_poll in state.json"}
+    else:
+        age = now() - parse(lp)
+        checks["poll_fresh"] = {"ok": age <= POLL_FRESH_MAX, "detail": f"age={int(age.total_seconds())}s (max {int(POLL_FRESH_MAX.total_seconds())}s)"}
+
+    # I-2: Notify sink configured & ready (dry --check, never sends)
+    if not NOTIFY.exists():
+        checks["notify_sink_ready"] = {"ok": False, "detail": f"missing {NOTIFY}"}
+    else:
+        try:
+            r = subprocess.run([str(NOTIFY), "--check"], capture_output=True, text=True, timeout=25)
+            checks["notify_sink_ready"] = {
+                "ok": r.returncode == 0,
+                "detail": (r.stdout or r.stderr or f"exit {r.returncode}").strip()[:200],
+            }
+        except Exception as e:
+            checks["notify_sink_ready"] = {"ok": False, "detail": str(e)[:200]}
+
+    # I-3: Zero unresolved notification delivery failures
+    failed = state.get("notify_failed") or []
+    checks["notify_delivery_healthy"] = {
+        "ok": len(failed) == 0,
+        "detail": "0 unresolved failures" if not failed else f"{len(failed)} failed, latest: {failed[-1].get('repo')}#{failed[-1].get('number')} ({failed[-1].get('err')})",
+    }
+
+    # I-4: Own-thread attribution cache structure intact
+    ot = state.get("own_threads")
+    checks["own_threads_cache"] = {
+        "ok": isinstance(ot, dict),
+        "detail": f"{len(ot)} cached threads" if isinstance(ot, dict) else "own_threads missing (waiting for first poll)",
+    }
+
+    ok = all(v["ok"] for v in checks.values())
+    return {"ok": ok, "checked_at": iso(now()), "invariants": checks}
+
+
+def cmd_doctor(as_json=False):
+    report = check_invariants()
+    if as_json:
+        print(json.dumps(report, indent=1))
+    else:
+        print(f"gh-feedback-watch doctor: {'OK' if report['ok'] else 'FAILED'}")
+        for name, v in report["invariants"].items():
+            print(f"  [{'PASS' if v['ok'] else 'FAIL'}] {name:24} {v['detail']}")
+    if not report["ok"]:
+        sys.exit(1)
 
 
 def cmd_status(as_json):
@@ -646,6 +750,8 @@ def main(a):
         cmd_backfill(a[1] if len(a) > 1 else 48)
     elif a[0] == "status":
         cmd_status("--json" in a)
+    elif a[0] == "doctor":
+        cmd_doctor("--json" in a)
     elif a[0] == "owed":
         days = float(a[a.index("--days") + 1]) if "--days" in a and a.index("--days") + 1 < len(a) else 14
         cmd_owed(days=days, upstream_only="--upstream-only" in a, live="--offline" not in a, as_json="--json" in a)
