@@ -345,18 +345,25 @@ def test_notify_failure_records_receipt_and_trips_doctor_invariant(tmp_path, mon
                          "own_threads": {"BabylonJS/Babylon.js#19378": True}})
 
     item = {
-        "id": "review:6305154263", "at": mod.iso(mod.now()), "repo": "BabylonJS/Babylon.js", "number": 19378,
-        "title": "ComputeEffect", "reason": "comment", "kind": "review", "author": "Popov72",
-        "author_association": "CONTRIBUTOR", "own_thread": True, "class": "correction",
-        "hit": "changes requested", "review_state": "CHANGES_REQUESTED",
-        "url": "https://github.com/BabylonJS/Babylon.js/pull/19378#r1", "body": "Two regressions are inline.",
+        "id": "comment:7615938576", "at": mod.iso(mod.now()), "repo": "someorg/repo", "number": 19378,
+        "title": "ComputeEffect", "reason": "author", "kind": "comment", "author": "maint",
+        "author_association": "MEMBER", "own_thread": True, "class": "complaint",
+        "hit": "low-effort", "review_state": None,
+        "url": "https://github.com/someorg/repo/pull/19378#c1", "body": "This looks like low-effort AI.",
     }
     mod.record([item], ping=True)
     err = capsys.readouterr().err
-    assert "NOTIFY_FAILED BabylonJS/Babylon.js#19378" in err
+    assert "NOTIFY_FAILED someorg/repo#19378" in err
     receipts = [_json.loads(l) for l in (tmp_path / "notify_receipts.jsonl").read_text().splitlines()]
     assert len(receipts) == 1 and receipts[0]["ok"] is False and receipts[0]["rc"] == 1
     assert "no targets found" in receipts[0]["err"]
+
+    # Regular keyword `correction` MUST NOT ping in real time (waits for >=4h SLA)
+    corr_item = dict(item, id="comment:7726325359", repo="c0wb0yp0tat0/the-elephant", number=3,
+                     class_="correction", **{"class": "correction", "hit": "wrong"})
+    corr_item.pop("class_", None)
+    mod.record([corr_item], ping=True)
+    assert len((tmp_path / "notify_receipts.jsonl").read_text().splitlines()) == 1
 
     # Doctor must report FAILED on BOTH notify_sink_ready and notify_delivery_healthy
     rep = mod.check_invariants()
@@ -364,12 +371,12 @@ def test_notify_failure_records_receipt_and_trips_doctor_invariant(tmp_path, mon
     assert rep["invariants"]["notify_sink_ready"]["ok"] is False
     assert rep["invariants"]["notify_delivery_healthy"]["ok"] is False
 
-    # Now swap in a healthy notifier -> subsequent notify succeeds and clears notify_failed
+    # Now swap in a healthy notifier -> subsequent complaint notify succeeds and clears notify_failed
     good_notify = tmp_path / "z0-phone-notify-ok"
     good_notify.write_text("#!/bin/sh\necho '{\"ok\": true}'\nexit 0\n")
     good_notify.chmod(0o755)
     monkeypatch.setattr(mod, "NOTIFY", good_notify)
-    item2 = dict(item, id="comment:7715024133", kind="comment", body="Up @kvnloo")
+    item2 = dict(item, id="comment:7715024133")
     mod.record([item2], ping=True)
     rep2 = mod.check_invariants()
     assert rep2["ok"] is True, rep2

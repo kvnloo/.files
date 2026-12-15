@@ -317,7 +317,9 @@ def record(items, ping):
             if i["class"] == "complaint" and not i["repo"].startswith(ME + "/"):
                 backoff.setdefault(i["repo"], {"since": i["at"], "items": []})["items"].append(
                     {"url": i["url"], "author": i["author"], "hit": i["hit"], "at": i["at"]})
-            if ping and i["class"] in ("complaint", "correction"):
+            # Real-time pings ONLY for repo-wide complaint backoffs; all other inbox blockers wait
+            # for the >=4h batched `sla-alert` (never ping immediately on keyword `correction` hits).
+            if ping and i["class"] == "complaint" and not i["repo"].startswith(ME + "/"):
                 rec = notify(i)
                 if rec["ok"]:
                     notify_failed = []
@@ -392,9 +394,11 @@ def cmd_poll():
     state = load(STATE, {})
     state["last_poll"] = iso(t0)
     save(STATE, state)
-    # Periodic zero-LLM SLA check for unaddressed upstream blockers (>=4h old), max once per 30m.
+    # Periodic zero-LLM SLA check for unaddressed upstream blockers (>=4h old), max once per 30m,
+    # and never during local quiet hours (23:00–08:00) so it never wakes Kevin at night.
+    local_hour = datetime.now().hour
     last_sla = parse(state["last_sla_check"]) if state.get("last_sla_check") else None
-    if last_sla is None or (t0 - last_sla) >= SLA_CHECK_INTERVAL:
+    if 8 <= local_hour < 23 and (last_sla is None or (t0 - last_sla) >= SLA_CHECK_INTERVAL):
         try:
             run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS_DEFAULT,
                           days=14, dry_run=False)
@@ -684,22 +688,18 @@ def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS
             if prio > 2:
                 resolved[key] = it["latest_at"]
                 continue
-            # On someone else's thread, require the LATEST unanswered comment to be a complaint or direct nudge aimed at us
-            # (never alert on "Thanks @kvnloo — fixed the duplicate!" thank-you notes).
+            # SLA alerts are ONLY for our own open upstream PRs with CHANGES_REQUESTED, a complaint,
+            # or a direct maintainer nudge (never third-party chatter or generic keyword hits).
             if not true_own:
-                latest_rows = [r for r in t_rows if r.get("at") == it["latest_at"]]
-                def _third_party_blocker(row):
-                    body = row.get("body") or ""
-                    if not MENTION.search(body):
-                        return False
-                    cls, _ = classify(body, None, "mention", own_thread=False)
-                    if cls == "complaint":
-                        return True
-                    text = SELF_DISCLOSURE.sub(" ", re.sub(r"```.*?```", " ", body, flags=re.S))
-                    return bool(NUDGE.search(text))
-                if not any(_third_party_blocker(r) for r in latest_rows):
-                    resolved[key] = it["latest_at"]
-                    continue
+                resolved[key] = it["latest_at"]
+                continue
+            has_nudge = any(
+                NUDGE.search(SELF_DISCLOSURE.sub(" ", re.sub(r"```.*?```", " ", r.get("body") or "", flags=re.S)))
+                for r in t_rows
+            )
+            if not (changes_req or "complaint" in classes or has_nudge):
+                resolved[key] = it["latest_at"]
+                continue
         it["live_verified"] = True
         due.append((it, age))
 
