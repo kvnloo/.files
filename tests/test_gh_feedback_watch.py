@@ -341,7 +341,8 @@ def test_notify_failure_records_receipt_and_trips_doctor_invariant(tmp_path, mon
     bad_notify.write_text("#!/bin/sh\nif [ \"$1\" = \"--check\" ]; then echo 'no telegram' >&2; exit 1; fi\necho 'no targets found' >&2\nexit 1\n")
     bad_notify.chmod(0o755)
     monkeypatch.setattr(mod, "NOTIFY", bad_notify)
-    mod.save(mod.STATE, {"last_poll": mod.iso(mod.now()), "own_threads": {"BabylonJS/Babylon.js#19378": True}})
+    mod.save(mod.STATE, {"last_poll": mod.iso(mod.now()), "last_sla_check": mod.iso(mod.now()),
+                         "own_threads": {"BabylonJS/Babylon.js#19378": True}})
 
     item = {
         "id": "review:6305154263", "at": mod.iso(mod.now()), "repo": "BabylonJS/Babylon.js", "number": 19378,
@@ -408,3 +409,86 @@ def test_owed_resolves_member_approved_pr_and_flags_unverified_cache(tmp_path, m
     monkeypatch.setattr(mod, "_thread_answered_live", lambda *a: None)
     items = mod.compute_owed(days=14, upstream_only=True, live=True)
     assert len(items) == 1 and items[0]["live_verified"] is False
+
+
+def test_sla_alert_threshold_dedup_cache_and_retrigger(tmp_path, monkeypatch):
+    """Invariant I-6: 4h inbox SLA alerts ONLY live-verified P0-P2 upstream blockers >=4h,
+    caches resolved threads (0 repeat API calls), deduplicates within 24h, and re-alerts on a new reply."""
+    from datetime import timedelta
+    mod = load(tmp_path, monkeypatch)
+    monkeypatch.setattr(mod, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(mod, "LOG", tmp_path / "feedback.jsonl")
+    monkeypatch.setattr(mod, "RECEIPTS", tmp_path / "notify_receipts.jsonl")
+    sent_log = tmp_path / "sent.txt"
+    mock_notify = tmp_path / "z0-phone-notify"
+    mock_notify.write_text(f"#!/bin/sh\necho \"CALL $1 | $2\" >> {sent_log}\nexit 0\n")
+    mock_notify.chmod(0o755)
+    monkeypatch.setattr(mod, "NOTIFY", mock_notify)
+
+    t_old = mod.iso(mod.now() - timedelta(hours=6))
+    t_fresh = mod.iso(mod.now() - timedelta(hours=1))
+    rows = [
+        # Should ALERT: >=4h, P1 CHANGES_REQUESTED, live open & unanswered
+        {"id": "review:1", "at": t_old, "repo": "BabylonJS/Babylon.js", "number": 19378, "title": "ComputeEffect",
+         "reason": "comment", "kind": "review", "author": "Popov72", "class": "correction", "own_thread": True,
+         "review_state": "CHANGES_REQUESTED", "url": "https://github.com/BabylonJS/Babylon.js/pull/19378#r1",
+         "body": "Two regressions are inline."},
+        # Should SKIP: only 1h old (< 4h SLA)
+        {"id": "review:2", "at": t_fresh, "repo": "langchain-ai/design-agent", "number": 104, "title": "exit code",
+         "reason": "author", "kind": "review", "author": "amal", "class": "correction", "own_thread": True,
+         "review_state": "CHANGES_REQUESTED", "url": "https://github.com/langchain-ai/design-agent/pull/104#r2",
+         "body": "One change before merge"},
+        # Should SKIP & cache in sla_resolved: already answered/approved
+        {"id": "comment:3", "at": t_old, "repo": "neovim/neovim", "number": 43178, "title": "dir",
+         "reason": "author", "kind": "comment", "author": "justinmk", "class": "complaint", "own_thread": True,
+         "review_state": None, "url": "https://github.com/neovim/neovim/pull/43178#c3", "body": "low-effort AI"},
+        # Should SKIP: ghcache unavailable (returns None -> live_verified=False)
+        {"id": "comment:4", "at": t_old, "repo": "foo/cache-miss", "number": 7, "title": "miss",
+         "reason": "mention", "kind": "comment", "author": "dev", "class": "correction", "own_thread": True,
+         "review_state": None, "url": "https://github.com/foo/cache-miss/pull/7#c4", "body": "Up @kvnloo"},
+        # Should SKIP: P3 plain feedback (not a blocker)
+        {"id": "comment:5", "at": t_old, "repo": "foo/chatter", "number": 8, "title": "nice",
+         "reason": "author", "kind": "comment", "author": "dev", "class": "feedback", "own_thread": True,
+         "review_state": None, "url": "https://github.com/foo/chatter/pull/8#c5", "body": "Looks neat!"},
+    ]
+    (tmp_path / "feedback.jsonl").write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
+
+    live_calls = []
+
+    def fake_live(repo, num, ts):
+        live_calls.append((repo, num))
+        if repo == "BabylonJS/Babylon.js":
+            return False  # open & unanswered
+        if repo == "neovim/neovim":
+            return True   # already answered/approved
+        return None       # cache unavailable
+
+    monkeypatch.setattr(mod, "_thread_answered_live", fake_live)
+
+    # 1. First pass: alerts ONLY BabylonJS#19378 in 1 batched message, skips fresh/P3 without API calls
+    res1 = mod.run_sla_alert(sla_hours=4.0, cooldown_hours=24.0, days=14, dry_run=False)
+    assert res1["due_count"] == 1 and res1["sent"] is True
+    assert res1["items"][0]["repo"] == "BabylonJS/Babylon.js"
+    assert ("langchain-ai/design-agent", 104) not in live_calls  # pre-filtered before API call
+    assert ("foo/chatter", 8) not in live_calls                  # P3 pre-filtered before API call
+    assert len(sent_log.read_text().splitlines()) == 1
+
+    # 2. Immediate repeat pass: BabylonJS deduped (cooldown) AND neovim cached in sla_resolved (0 API calls for both!)
+    live_calls.clear()
+    res2 = mod.run_sla_alert(sla_hours=4.0, cooldown_hours=24.0, days=14, dry_run=False)
+    assert res2["due_count"] == 0 and res2["sent"] is False
+    assert ("BabylonJS/Babylon.js", 19378) not in live_calls
+    assert ("neovim/neovim", 43178) not in live_calls
+    assert len(sent_log.read_text().splitlines()) == 1
+
+    # 3. New maintainer nudge arrives on BabylonJS#19378 and sits >=4h -> re-triggers alert!
+    t_newer_old = mod.iso(mod.now() - timedelta(hours=5))
+    rows.append({
+        "id": "comment:6", "at": t_newer_old, "repo": "BabylonJS/Babylon.js", "number": 19378, "title": "ComputeEffect",
+        "reason": "mention", "kind": "comment", "author": "deltakosh", "class": "correction", "own_thread": True,
+        "review_state": None, "url": "https://github.com/BabylonJS/Babylon.js/pull/19378#c6", "body": "Up @kvnloo",
+    })
+    (tmp_path / "feedback.jsonl").write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
+    res3 = mod.run_sla_alert(sla_hours=4.0, cooldown_hours=24.0, days=14, dry_run=False)
+    assert res3["due_count"] == 1 and res3["sent"] is True
+    assert len(sent_log.read_text().splitlines()) == 2

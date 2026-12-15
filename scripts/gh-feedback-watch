@@ -7,6 +7,8 @@
   gh-feedback-watch doctor [--json] verify all inbox-watcher invariants (poll freshness, notify sink, receipts)
   gh-feedback-watch owed [--days N] [--upstream-only] [--offline] [--json]
                                     unanswered human reviews/pings on open PRs & mentions across all repos
+  gh-feedback-watch sla-alert [--sla-hours H] [--cooldown-hours C] [--days N] [--dry-run] [--json]
+                                    send ONE batched Telegram alert for live-verified P0-P2 upstream items unaddressed >= H hours
   gh-feedback-watch followups        queue replies needing a recheck/answer for the HUP loop
   gh-feedback-watch ack REPO --lesson "what we change"   lift a backoff, record the lesson
 
@@ -34,6 +36,10 @@ LESSONS, DIGEST, OWED = DIR / "lessons.md", DIR / "digest.md", DIR / "owed.json"
 RECEIPTS = DIR / "notify_receipts.jsonl"
 NOTIFY = Path.home() / ".local/bin/z0-phone-notify"
 POLL_FRESH_MAX = timedelta(minutes=15)
+SLA_HOURS_DEFAULT = 4.0
+SLA_COOLDOWN_HOURS_DEFAULT = 24.0
+SLA_CHECK_INTERVAL = timedelta(minutes=30)
+SLA_FRESH_MAX = timedelta(minutes=75)
 
 COMPLAINT = re.compile(
     r"\b((ai|llm|gpt|claude|machine)[- ]?(generated|written|authored|slop\b|spam)|"
@@ -386,6 +392,14 @@ def cmd_poll():
     state = load(STATE, {})
     state["last_poll"] = iso(t0)
     save(STATE, state)
+    # Periodic zero-LLM SLA check for unaddressed upstream blockers (>=4h old), max once per 30m.
+    last_sla = parse(state["last_sla_check"]) if state.get("last_sla_check") else None
+    if last_sla is None or (t0 - last_sla) >= SLA_CHECK_INTERVAL:
+        try:
+            run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS_DEFAULT,
+                          days=14, dry_run=False)
+        except CacheDown as e:
+            print(f"gh-feedback-watch sla-alert skipped (cache): {e}")
 
 
 def cmd_backfill(hours):
@@ -567,6 +581,143 @@ def cmd_owed(days=14, upstream_only=False, live=True, as_json=False):
         print(f"    {it['latest_body'][:180]}")
 
 
+def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS_DEFAULT,
+                  days=14, dry_run=False):
+    """Find live-verified upstream P0-P2 inbox items sitting unaddressed >= `sla_hours`,
+    deduplicated by `cooldown_hours`, and deliver ONE batched Telegram alert via `notify()`.
+    Pre-filters in memory and caches resolved threads (`sla_resolved`) so steady-state ticks make ~0 API calls."""
+    t0 = now()
+    candidates = compute_owed(days=days, upstream_only=True, live=False)
+
+    state = load(STATE, {})
+    alerted = dict(state.get("sla_alerted", {}))
+    resolved = dict(state.get("sla_resolved", {}))
+    sla_delta = timedelta(hours=float(sla_hours))
+    cd_delta = timedelta(hours=float(cooldown_hours))
+
+    due = []
+    for it in candidates:
+        if it.get("priority", 9) > 2:
+            continue
+        age = t0 - parse(it["latest_at"])
+        if age < sla_delta:
+            continue
+        key = f"{it['repo']}#{it['number']}"
+        # Skip threads already verified closed/answered at this exact latest_at (0 API calls)
+        if resolved.get(key) == it["latest_at"]:
+            continue
+        # Skip threads already alerted for this exact latest_at within cooldown (0 API calls)
+        prev = alerted.get(key)
+        if prev and prev.get("latest_at") == it["latest_at"]:
+            prev_at = parse(prev["at"]) if prev.get("at") else None
+            if prev_at and (t0 - prev_at) < cd_delta:
+                continue
+        # Only now hit ghcache for live open/answered verification
+        answered = _thread_answered_live(it["repo"], it["number"], it["latest_at"])
+        if answered is True:
+            resolved[key] = it["latest_at"]
+            continue
+        if answered is not False:
+            continue  # live_verified=False (ghcache hold/error): do not false-alarm
+        it["live_verified"] = True
+        due.append((it, age))
+
+    result = {
+        "checked_at": iso(t0), "sla_hours": float(sla_hours),
+        "cooldown_hours": float(cooldown_hours), "dry_run": bool(dry_run),
+        "due_count": len(due), "sent": False, "items": [],
+    }
+    if not due:
+        if not dry_run:
+            state = load(STATE, {})
+            state["last_sla_check"] = iso(t0)
+            state["sla_resolved"] = dict(list(resolved.items())[-1000:])
+            save(STATE, state)
+        return result
+
+    lines = []
+    for it, age in due[:8]:
+        hrs = int(age.total_seconds() // 3600)
+        tag = "CHANGES_REQ" if it["changes_requested"] else (
+            "COMPLAINT" if "complaint" in it["classes"] else "NUDGE/FIX"
+        )
+        who = ",".join(f"@{a}" for a in it["authors"][-2:])
+        snip = it["latest_body"][:110]
+        lines.append(f"- [{tag}] {it['repo']}#{it['number']} ({hrs}h, {who}): {snip}\n  {it['latest_url']}")
+        result["items"].append({
+            "repo": it["repo"], "number": it["number"], "age_hours": round(age.total_seconds() / 3600.0, 1),
+            "tag": tag, "latest_at": it["latest_at"], "url": it["latest_url"],
+        })
+    if len(due) > 8:
+        lines.append(f"+ {len(due) - 8} more (run `gh-feedback-watch owed --upstream-only`)")
+
+    worst_cls = "complaint" if any(it["priority"] == 0 for it, _ in due) else "correction"
+    summary_body = "\n".join(lines)
+    title = f"GH inbox SLA: {len(due)} PR(s) waiting >={int(sla_hours)}h"
+    result["title"] = title
+    result["message"] = summary_body
+
+    if dry_run:
+        return result
+
+    # Send ONE batched alert via z0-phone-notify and record durable receipt
+    cls = "critical" if worst_cls == "complaint" else "decision"
+    receipt = {
+        "at": iso(t0), "id": f"sla:{iso(t0)}", "repo": "sla-alert", "number": len(due),
+        "class": worst_cls, "ok": False, "rc": None, "err": "",
+    }
+    if not NOTIFY.exists():
+        receipt["err"] = f"notifier missing: {NOTIFY}"
+    else:
+        try:
+            r = subprocess.run([str(NOTIFY), "gh-feedback-sla", title, "\n" + summary_body], timeout=60,
+                               env=dict(os.environ, CIRCADIAN_CLASS=cls),
+                               capture_output=True, text=True)
+            receipt["rc"] = r.returncode
+            receipt["ok"] = (r.returncode == 0)
+            if not receipt["ok"]:
+                receipt["err"] = (r.stderr or r.stdout or f"exit {r.returncode}").strip()[:300]
+        except Exception as e:
+            receipt["err"] = str(e)[:300]
+    RECEIPTS.parent.mkdir(parents=True, exist_ok=True)
+    with RECEIPTS.open("a") as f:
+        f.write(json.dumps(receipt) + "\n")
+
+    state = load(STATE, {})
+    state["last_sla_check"] = iso(t0)
+    state["sla_resolved"] = dict(list(resolved.items())[-1000:])
+    notify_failed = list(state.get("notify_failed", []))
+    if receipt["ok"]:
+        result["sent"] = True
+        notify_failed = []
+        for it, _ in due:
+            alerted[f"{it['repo']}#{it['number']}"] = {"at": iso(t0), "latest_at": it["latest_at"]}
+        state["sla_alerted"] = dict(sorted(alerted.items(), key=lambda kv: kv[1].get("at", ""))[-500:])
+    else:
+        print(f"NOTIFY_FAILED sla-alert rc={receipt['rc']}: {receipt['err']}", file=sys.stderr)
+        notify_failed.append({"at": receipt["at"], "id": receipt["id"], "repo": "sla-alert",
+                              "number": len(due), "err": receipt["err"]})
+    state["notify_failed"] = notify_failed[-50:]
+    save(STATE, state)
+    result["receipt"] = receipt
+    return result
+
+
+def cmd_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS_DEFAULT,
+                  days=14, dry_run=False, as_json=False):
+    res = run_sla_alert(sla_hours=sla_hours, cooldown_hours=cooldown_hours, days=days, dry_run=dry_run)
+    if as_json:
+        print(json.dumps(res, indent=1))
+        return
+    if not res["due_count"]:
+        print(f"sla-alert: 0 upstream items unaddressed >={sla_hours}h")
+        return
+    mode = "DRY-RUN" if dry_run else ("SENT" if res["sent"] else "FAILED")
+    print(f"sla-alert [{mode}]: {res['title']}\n{res['message']}")
+    if not dry_run and not res["sent"]:
+        sys.exit(1)
+
+
 def check_invariants():
     """Verify all inbox-watcher invariants (read-only, zero outbound sends)."""
     state = load(STATE, {})
@@ -606,6 +757,14 @@ def check_invariants():
         "ok": isinstance(ot, dict),
         "detail": f"{len(ot)} cached threads" if isinstance(ot, dict) else "own_threads missing (waiting for first poll)",
     }
+
+    # I-5: SLA check freshness (checks that unaddressed-inbox alerts are actively running)
+    lsla = state.get("last_sla_check")
+    if not lsla:
+        checks["sla_watch_fresh"] = {"ok": False, "detail": "no last_sla_check in state.json (run `gh-feedback-watch sla-alert`)"}
+    else:
+        age = now() - parse(lsla)
+        checks["sla_watch_fresh"] = {"ok": age <= SLA_FRESH_MAX, "detail": f"age={int(age.total_seconds())}s (max {int(SLA_FRESH_MAX.total_seconds())}s)"}
 
     ok = all(v["ok"] for v in checks.values())
     return {"ok": ok, "checked_at": iso(now()), "invariants": checks}
@@ -755,6 +914,11 @@ def main(a):
     elif a[0] == "owed":
         days = float(a[a.index("--days") + 1]) if "--days" in a and a.index("--days") + 1 < len(a) else 14
         cmd_owed(days=days, upstream_only="--upstream-only" in a, live="--offline" not in a, as_json="--json" in a)
+    elif a[0] == "sla-alert":
+        sla_h = float(a[a.index("--sla-hours") + 1]) if "--sla-hours" in a and a.index("--sla-hours") + 1 < len(a) else SLA_HOURS_DEFAULT
+        cd_h = float(a[a.index("--cooldown-hours") + 1]) if "--cooldown-hours" in a and a.index("--cooldown-hours") + 1 < len(a) else SLA_COOLDOWN_HOURS_DEFAULT
+        days = float(a[a.index("--days") + 1]) if "--days" in a and a.index("--days") + 1 < len(a) else 14
+        cmd_sla_alert(sla_hours=sla_h, cooldown_hours=cd_h, days=days, dry_run="--dry-run" in a, as_json="--json" in a)
     elif a[0] == "followups":
         cmd_followups()
     elif a[0] == "ack" and len(a) >= 2:
