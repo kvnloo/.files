@@ -465,9 +465,11 @@ def test_sla_alert_threshold_dedup_cache_and_retrigger(tmp_path, monkeypatch):
             return False, False  # third-party PR with CHANGES_REQUESTED to someone else!
         if repo == "IfcOpenShell/IfcOpenShell":
             return False, False  # third-party PR with stale pre-12-11 complaint class in log!
+        if repo == "bilawalsidhu/gods-eye-view":
+            return False, False  # third-party PR thank-you note mentioning 'duplicate'
         return None, None        # cache unavailable
 
-    # Also include third-party CHANGES_REQUESTED & stale pre-12-11 complaint rows to prove 0 false alarms
+    # Also include third-party CHANGES_REQUESTED, stale pre-12-11 complaint, & thank-you note to prove 0 false alarms
     rows.extend([
         {"id": "review:7", "at": t_old, "repo": "derekross/omamobile", "number": 1354, "title": "other PR",
          "reason": "mention", "kind": "review", "author": "derekross", "class": "feedback", "own_thread": False,
@@ -477,6 +479,10 @@ def test_sla_alert_threshold_dedup_cache_and_retrigger(tmp_path, monkeypatch):
          "reason": "comment", "kind": "comment", "author": "brunopostle", "class": "complaint", "own_thread": False,
          "review_state": None, "url": "https://github.com/IfcOpenShell/IfcOpenShell/pull/10484#c8",
          "body": "_Written with the help of an AI coding tool._ Looks good!"},
+        {"id": "comment:9", "at": t_old, "repo": "bilawalsidhu/gods-eye-view", "number": 719, "title": "third-party thanks",
+         "reason": "mention", "kind": "comment", "author": "daikaginza", "class": "correction", "own_thread": False,
+         "review_state": None, "url": "https://github.com/bilawalsidhu/gods-eye-view/pull/719#c9",
+         "body": "Thanks @kvnloo — good catch, fixed the duplicate entry in commit abc123."},
     ])
     (tmp_path / "feedback.jsonl").write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
 

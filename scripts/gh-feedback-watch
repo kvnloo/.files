@@ -684,12 +684,20 @@ def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS
             if prio > 2:
                 resolved[key] = it["latest_at"]
                 continue
-            # On someone else's thread, require the LATEST unanswered comment itself to be aimed at us
+            # On someone else's thread, require the LATEST unanswered comment to be a complaint or direct nudge aimed at us
+            # (never alert on "Thanks @kvnloo — fixed the duplicate!" thank-you notes).
             if not true_own:
                 latest_rows = [r for r in t_rows if r.get("at") == it["latest_at"]]
-                if not any(MENTION.search(r.get("body") or "") and
-                           classify(r.get("body"), None, "mention", own_thread=False)[0] in ("complaint", "correction")
-                           for r in latest_rows):
+                def _third_party_blocker(row):
+                    body = row.get("body") or ""
+                    if not MENTION.search(body):
+                        return False
+                    cls, _ = classify(body, None, "mention", own_thread=False)
+                    if cls == "complaint":
+                        return True
+                    text = SELF_DISCLOSURE.sub(" ", re.sub(r"```.*?```", " ", body, flags=re.S))
+                    return bool(NUDGE.search(text))
+                if not any(_third_party_blocker(r) for r in latest_rows):
                     resolved[key] = it["latest_at"]
                     continue
         it["live_verified"] = True
