@@ -4,6 +4,8 @@
   gh-feedback-watch poll            one poll (systemd timer, every 60 s; 304s are free)
   gh-feedback-watch backfill HOURS  scan the last HOURS of participating threads, no phone pings
   gh-feedback-watch status [--json] open backoffs + recent feedback
+  gh-feedback-watch owed [--days N] [--upstream-only] [--offline] [--json]
+                                    unanswered human reviews/pings on open PRs & mentions across all repos
   gh-feedback-watch followups        queue replies needing a recheck/answer for the HUP loop
   gh-feedback-watch ack REPO --lesson "what we change"   lift a backoff, record the lesson
 
@@ -27,7 +29,7 @@ from pathlib import Path
 ME = "kvnloo"
 DIR = Path.home() / ".z0int/state/gh-feedback"
 STATE, LOG, BACKOFF = DIR / "state.json", DIR / "feedback.jsonl", DIR / "BACKOFF.json"
-LESSONS, DIGEST = DIR / "lessons.md", DIR / "digest.md"
+LESSONS, DIGEST, OWED = DIR / "lessons.md", DIR / "digest.md", DIR / "owed.json"
 NOTIFY = Path.home() / ".local/bin/z0-phone-notify"
 
 COMPLAINT = re.compile(
@@ -55,6 +57,14 @@ CORRECTION = re.compile(
     r"duplicate|by design|intended behaviou?r|won'?t fix|wontfix|not planned|superseded|"
     r"can'?t reproduce|cannot reproduce|unable to reproduce|root cause is|the real (issue|problem|cause))",
     re.I)
+# 12-14: maintainer bumps / pings aimed at us ("Up @kvnloo" 3 days running on BabylonJS#19378) fell into
+# silent `feedback` because they contain no error/rejection keywords; only checked after attribution.
+NUDGE = re.compile(
+    r"(?:^\s*(?:up|bump|ping|friendly\s+ping|gentle\s+ping|reminder|poke)\b(?:\s+@[\w-]+)?[\s.!?]*$|"
+    r"\b(?:friendly\s+ping|gentle\s+ping|any\s+updates?\s*\?|"
+    r"still\s+(?:working|interested|active|planning)\s+on\s+this|"
+    r"waiting\s+(?:on|for)\s+(?:you|your\s+(?:update|changes|response|reply))))",
+    re.I | re.M)
 
 
 def now():
@@ -153,22 +163,24 @@ SELF_DISCLOSURE = re.compile(
     r"(generated|written|drafted|assisted|created|produced)\s+(by|with)\b[^\n]{0,60}\b(ai|llm|gpt|claude)\b[^\n]{0,30}$", re.I | re.M)
 
 
-def attribution(reason, body, reply_to_ours=False):
+def attribution(reason, body, reply_to_ours=False, own_thread=False):
     """Why a reply counts as aimed at us, or None. 12-11: a reply on someone else's thread that never
-    names us is not about us, whatever words it uses (the-elephant, Handy#1931, FreeCAD#34952, IfcOpenShell#10484)."""
-    if reason == "author":
+    names us is not about us, whatever words it uses (the-elephant, Handy#1931, FreeCAD#34952, IfcOpenShell#10484).
+    12-14: GitHub overwrites `reason` from "author" to "comment"/"mention" once we comment or get pinged
+    on our own PR (BabylonJS#19378), so `own_thread=True` preserves author attribution."""
+    if reason == "author" or own_thread:
         return "author"           # we opened the thread
     if MENTION.search(body or ""):
         return "mention"
     return "reply" if reply_to_ours else None
 
 
-def classify(body, review_state=None, reason=None, reply_to_ours=False):
+def classify(body, review_state=None, reason=None, reply_to_ours=False, own_thread=False):
     """Complaint/correction only when the reply is attributed to us (see `attribution`); else plain feedback."""
     text = re.sub(r"```.*?```", " ", body or "", flags=re.S)       # ignore quoted code/logs
     text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith(">"))  # and quotes of us
     text = SELF_DISCLOSURE.sub(" ", text)
-    ours = attribution(reason, body, reply_to_ours)
+    ours = attribution(reason, body, reply_to_ours, own_thread)
     if not ours:
         return "feedback", ""
     if COMPLAINT.search(text):
@@ -179,7 +191,30 @@ def classify(body, review_state=None, reason=None, reply_to_ours=False):
         return "correction", "changes requested"
     if CORRECTION.search(text):
         return "correction", CORRECTION.search(text).group(0)
+    m_nudge = NUDGE.search(text)
+    if m_nudge:
+        return "correction", m_nudge.group(0).strip()
     return "feedback", ""
+
+
+def thread_is_ours(repo, num, reason, own_threads=None):
+    """True when ME authored `repo#num`. Uses `own_threads` cache and falls back to one ghcache read
+    when GitHub downgraded `reason` from "author" to "comment"/"mention"."""
+    key = f"{repo}#{num}"
+    if reason == "author":
+        if own_threads is not None:
+            own_threads[key] = True
+        return True
+    if own_threads is not None and key in own_threads:
+        return bool(own_threads[key])
+    try:
+        _, _, body = get(f"/repos/{repo}/issues/{num}")
+    except (urllib.error.HTTPError, CacheDown):
+        return False
+    is_own = ((body or {}).get("user") or {}).get("login", "").lower() == ME.lower()
+    if own_threads is not None:
+        own_threads[key] = is_own
+    return is_own
 
 
 def day(dt):
@@ -187,7 +222,7 @@ def day(dt):
     return dt.strftime("%Y-%m-%dT00:00:00Z")
 
 
-def thread_items(n, since):
+def thread_items(n, since, own_threads=None):
     """Human comments/reviews on a notification thread newer than `since`, plus the oldest
     time ghcache validated any page we read (to tell fresh reads from cached ones)."""
     subj, repo = n["subject"], n["repository"]["full_name"]
@@ -195,6 +230,7 @@ def thread_items(n, since):
     if not m:
         return [], now()
     num, kind = m.group(3), m.group(2)
+    is_own = thread_is_ours(repo, num, n.get("reason"), own_threads)
     q = f"per_page=100&since={day(since)}"
     items, fresh = [], now()
     got, f = pages(f"/repos/{repo}/issues/{num}/comments?{q}")
@@ -214,11 +250,12 @@ def thread_items(n, since):
         if parse(ts) <= since or not human(c.get("user")):
             continue
         direct = kind_ == "review_comment" and c.get("in_reply_to_id") in mine    # a reply in a thread of ours
-        cls, hit = classify(c.get("body"), state, n.get("reason"), direct)
+        cls, hit = classify(c.get("body"), state, n.get("reason"), direct, own_thread=is_own)
         out.append({
             "id": f"{kind_}:{c['id']}", "at": ts, "repo": repo, "number": int(num),
             "title": subj.get("title"), "reason": n.get("reason"), "kind": kind_,
             "author": c["user"]["login"], "author_association": c.get("author_association"),
+            "own_thread": is_own,
             "class": cls, "hit": hit, "review_state": state,
             "url": c.get("html_url"), "body": (c.get("body") or "")[:4000],
         })
@@ -275,6 +312,7 @@ def scan(since, ping):
     items = []
     state = load(STATE, {})
     cursors = state.get("cursor", {})
+    own_threads = dict(state.get("own_threads", {}))
     for n in notes:
         if n.get("reason") in ("ci_activity", "security_alert"):
             continue
@@ -284,7 +322,7 @@ def scan(since, ping):
             continue                                   # already read at this thread version
         cur = parse(cursors[n["id"]]) if n["id"] in cursors else since
         try:
-            got, fresh = thread_items(n, cur)
+            got, fresh = thread_items(n, cur, own_threads=own_threads)
         except urllib.error.HTTPError as e:
             print(f"skip {n['repository']['full_name']}: HTTP {e.code}", file=sys.stderr)
             continue
@@ -295,6 +333,7 @@ def scan(since, ping):
             cursors[n["id"]] = n["updated_at"]
     state = load(STATE, {})
     state["cursor"] = dict(sorted(cursors.items(), key=lambda kv: kv[1])[-2000:])
+    state["own_threads"] = dict(list(own_threads.items())[-3000:])
     save(STATE, state)
     record(items, ping)
     return items
@@ -344,6 +383,142 @@ def write_digest():
     DIGEST.write_text("\n".join(out) + "\n")
 
 
+def _is_actionable_row(r):
+    """True if a logged reply belongs in our cross-repo owed queue (our thread, @-mention, or CHANGES_REQUESTED)."""
+    if r.get("review_state") == "CHANGES_REQUESTED":
+        return True
+    if r.get("class") in ("complaint", "correction"):
+        return True
+    if r.get("own_thread") or r.get("reason") == "author":
+        return True
+    if MENTION.search(r.get("body") or ""):
+        return True
+    return False
+
+
+def _thread_answered_live(repo, num, since_ts):
+    """Check via ghcache whether `repo#num` is still open and whether ME replied or pushed after `since_ts`."""
+    try:
+        _, _, issue = get(f"/repos/{repo}/issues/{num}")
+    except (urllib.error.HTTPError, CacheDown):
+        return None  # unknown; keep item visible rather than silently dropping it
+    if not isinstance(issue, dict) or issue.get("state") != "open":
+        return True  # closed/merged: no longer owed
+    is_own = ((issue.get("user") or {}).get("login") or "").lower() == ME.lower()
+    is_pr = "pull_request" in issue
+    latest_me = ""
+    try:
+        got, _ = pages(f"/repos/{repo}/issues/{num}/comments?per_page=100&since={day(parse(since_ts))}")
+        for c in got:
+            if ((c.get("user") or {}).get("login") or "").lower() == ME.lower():
+                ts = c.get("created_at") or ""
+                if ts > latest_me:
+                    latest_me = ts
+    except (urllib.error.HTTPError, CacheDown):
+        pass
+    if is_pr:
+        try:
+            got, _ = pages(f"/repos/{repo}/pulls/{num}/comments?per_page=100&since={day(parse(since_ts))}")
+            for c in got:
+                if ((c.get("user") or {}).get("login") or "").lower() == ME.lower():
+                    ts = c.get("created_at") or ""
+                    if ts > latest_me:
+                        latest_me = ts
+        except (urllib.error.HTTPError, CacheDown):
+            pass
+        if is_own:
+            try:
+                _, _, pr = get(f"/repos/{repo}/pulls/{num}")
+                head_sha = ((pr or {}).get("head") or {}).get("sha")
+                if head_sha:
+                    _, _, commit = get(f"/repos/{repo}/commits/{head_sha}")
+                    cts = (((commit or {}).get("commit") or {}).get("committer") or {}).get("date") or ""
+                    if cts > latest_me:
+                        latest_me = cts
+            except (urllib.error.HTTPError, CacheDown):
+                pass
+    return bool(latest_me and latest_me > since_ts)
+
+
+def compute_owed(days=14, upstream_only=False, live=True):
+    """Collect latest unanswered human reviews/mentions across ALL repos from feedback.jsonl."""
+    rows = []
+    if LOG.exists():
+        for line in LOG.read_text().splitlines():
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                pass
+    cutoff = iso(now() - timedelta(days=float(days)))
+    by_thread = {}
+    for r in rows:
+        if r.get("at", "") < cutoff:
+            continue
+        if upstream_only and (r.get("repo") or "").lower().startswith(ME.lower() + "/"):
+            continue
+        if not _is_actionable_row(r):
+            continue
+        key = (r["repo"], int(r["number"]))
+        entry = by_thread.setdefault(key, {
+            "repo": r["repo"], "number": int(r["number"]), "title": r.get("title") or "",
+            "latest_at": "", "changes_requested": False, "classes": set(),
+            "authors": [], "latest_url": "", "latest_body": "", "own_thread": False,
+        })
+        if r.get("review_state") == "CHANGES_REQUESTED":
+            entry["changes_requested"] = True
+        if r.get("own_thread") or r.get("reason") == "author":
+            entry["own_thread"] = True
+        cls, hit = classify(r.get("body"), r.get("review_state"), r.get("reason"),
+                            own_thread=entry["own_thread"])
+        entry["classes"].add(cls)
+        if r.get("class"):
+            entry["classes"].add(r["class"])
+        if r.get("author") and r["author"] not in entry["authors"]:
+            entry["authors"].append(r["author"])
+        if r.get("at", "") >= entry["latest_at"]:
+            entry["latest_at"] = r["at"]
+            entry["latest_url"] = r.get("url") or ""
+            entry["latest_body"] = re.sub(r"\s+", " ", r.get("body") or "")[:240]
+            if hit:
+                entry["hit"] = hit
+
+    out = []
+    for entry in by_thread.values():
+        if live:
+            answered = _thread_answered_live(entry["repo"], entry["number"], entry["latest_at"])
+            if answered is True:
+                continue
+        entry["classes"] = sorted(entry["classes"])
+        entry["priority"] = (
+            0 if "complaint" in entry["classes"] else
+            1 if entry["changes_requested"] else
+            2 if "correction" in entry["classes"] else
+            3
+        )
+        out.append(entry)
+    out.sort(key=lambda x: (x["priority"], x["latest_at"]), reverse=False)
+    # Within same priority, newest first
+    out.sort(key=lambda x: x["latest_at"], reverse=True)
+    out.sort(key=lambda x: x["priority"])
+    return out
+
+
+def cmd_owed(days=14, upstream_only=False, live=True, as_json=False):
+    items = compute_owed(days=days, upstream_only=upstream_only, live=live)
+    save(OWED, {"generated_at": iso(now()), "days": days, "upstream_only": upstream_only, "items": items})
+    if as_json:
+        print(json.dumps(items, indent=1))
+        return
+    if not items:
+        print(f"0 unanswered items (last {days}d)")
+        return
+    for it in items:
+        tag = "CHANGES_REQ" if it["changes_requested"] else (",".join(it["classes"]) or "feedback")
+        who = ",".join(f"@{a}" for a in it["authors"][-3:])
+        print(f"[P{it['priority']} {tag:11}] {it['latest_at']} {it['repo']}#{it['number']} {who}  {it['latest_url']}")
+        print(f"    {it['latest_body'][:180]}")
+
+
 def cmd_status(as_json):
     backoff = load(BACKOFF, {})
     rows = [json.loads(l) for l in LOG.read_text().splitlines()] if LOG.exists() else []
@@ -381,9 +556,11 @@ def cmd_ack(repo, lesson):
 # hermes-upstream-01 state.json pending_followups, which planner.py turns into `followup` briefs.
 FU_SEEN = DIR / "followups-seen.json"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import private_overlay  # noqa: E402
-
-STORAGE = private_overlay.get("ZER0_STORAGE_ROOT") or str(Path.home() / ".local/share/zer0")
+try:
+    import private_overlay  # noqa: E402
+    STORAGE = private_overlay.get("ZER0_STORAGE_ROOT") or str(Path.home() / ".local/share/zer0")
+except ImportError:
+    STORAGE = os.environ.get("ZER0_STORAGE_ROOT") or str(Path.home() / ".local/share/zer0")
 FU_HUP = Path(f"{STORAGE}/workspace/zer0/data/operations/chatgpt-driver/hermes-upstream-01")
 FU_UP, FU_SINCE = "NousResearch/hermes-agent", "2026-11-05"
 Q = """A maintainer or contributor replied on a GitHub thread where we (kvnloo) had left a review finding.
@@ -469,6 +646,9 @@ def main(a):
         cmd_backfill(a[1] if len(a) > 1 else 48)
     elif a[0] == "status":
         cmd_status("--json" in a)
+    elif a[0] == "owed":
+        days = float(a[a.index("--days") + 1]) if "--days" in a and a.index("--days") + 1 < len(a) else 14
+        cmd_owed(days=days, upstream_only="--upstream-only" in a, live="--offline" not in a, as_json="--json" in a)
     elif a[0] == "followups":
         cmd_followups()
     elif a[0] == "ack" and len(a) >= 2:
