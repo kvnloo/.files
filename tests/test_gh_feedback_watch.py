@@ -679,3 +679,281 @@ def test_new_bump_does_not_reuse_card_or_notify_unrelated_person(tmp_path, monke
     assert first and second and first != second
     comment["body"] = "Up @someone-else"
     assert not m.run_sla_alert(dry_run=True)["due_count"]
+
+
+def search_fixture(m, pages):
+    def fetch(path, deadline, query=None):
+        if query:
+            ids = _json.loads(query.split("ids:")[1].split(")")[0])
+            nodes = [dict(pr(int(key)), updatedAt="2026-12-15T22:51:35Z") for key in ids]
+            for p in nodes:
+                for name in ("comments", "reviews", "reviewThreads"):
+                    p[name]["totalCount"] = len(p[name]["nodes"])
+            return {"data": {"nodes": nodes}}
+        params = m.urllib.parse.parse_qs(m.urllib.parse.urlsplit(path).query)
+        page = int(params["page"][0])
+        order = params["order"][0]
+        total, ids = pages(page, order)
+        return {"total_count": total, "items": [
+            {"node_id": str(i), "html_url": pr(i)["url"], "updated_at": m.iso(m.now())} for i in ids]}
+    m.inbox_fetch = fetch
+
+
+@pytest.mark.parametrize("start,end", [(315, 318), (299, 301), (318, 315)])
+def test_cached_search_reconciles_drift_and_new_tail(tmp_path, monkeypatch, start, end):
+    m = inbox(tmp_path, monkeypatch)
+
+    def pages(n, order):
+        # An independently cached last page still has the old total and tail.
+        total = start if order == "asc" and n in (1, 4) else end
+        ids = list(range(1, total + 1))
+        if order == "desc":
+            ids.reverse()
+        return total, ids[(n-1)*100:n*100]
+
+    search_fixture(m, pages)
+    rows = m.open_prs()
+    assert len(rows) == len({p["id"] for p in rows})
+    assert {p["number"] for p in rows} >= set(range(1, end + 1))
+
+
+def test_refuse_short_duplicate_or_over_limit_search_pages(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    for pages in (lambda n, order: (315, range(100)),
+                  lambda n, order: (1001, range(100)),
+                  lambda n, order: (2, [1, 1]),
+                  lambda n, order: (2, [1])):
+        search_fixture(m, pages)
+        with pytest.raises(m.CacheDown):
+            m.open_prs()
+    assert not m.OWED.exists()
+
+
+def normal_reply(kind="review", role="MEMBER", body="Can you add a test?", hours=5):
+    p = dict(pr(1, False), reviewDecision=None)
+    event = p["reviews"]["nodes"][0]
+    event.update(state="COMMENTED", authorAssociation=role, body=body,
+                 createdAt=f"2026-12-15T{24-hours:02d}:16:00Z")
+    if kind == "issue":
+        event.pop("state")
+        p["comments"]["nodes"] = [event]
+        p["reviews"]["nodes"] = []
+    return p
+
+
+@pytest.mark.parametrize("kind,role", [("review", "MEMBER"), ("issue", "OWNER"),
+                                       ("issue", "COLLABORATOR")])
+def test_ordinary_maintainer_ask_alerts_and_dispatches_once(tmp_path, monkeypatch, kind, role):
+    m = inbox(tmp_path, monkeypatch)
+    p = normal_reply(kind, role)
+    feed(m, p)
+    items = m.upstream_items()
+    assert [r["tag"] for r in m.run_sla_alert(dry_run=True)["items"]] == ["COMMENT"]
+    assert items[0]["needs_reply"] and items[0]["priority"] == 2
+    m.create_card = lambda it, key: key
+    assert m.triage(items, False)["created"] == ["gh-feedback:org/project#1:r"]
+    assert m.triage(items, False)["duplicate"] == ["gh-feedback:org/project#1:r"]
+    m.save(m.BACKOFF, {"org/project": {"items": []}})
+    assert m.triage(items, True)["owner"] == [p["url"]]
+
+
+def test_nonmaintainer_grace_and_unrelated_replies(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = normal_reply(role="CONTRIBUTOR")
+    feed(m, p)
+    assert m.run_sla_alert(dry_run=True)["suppressed"][0]["reason"] == "within SLA"
+    m.now = lambda: m.parse("2026-12-16T07:16:00Z")
+    assert m.run_sla_alert(dry_run=True)["due_count"] == 1
+    for text in ("@other could you review this?", "Thanks, LGTM!", "@ci please test"):
+        assert not m.pr_item(normal_reply(body=text))
+    event = p["reviews"]["nodes"][0]
+    p["comments"]["nodes"] = [dict(event, body="Thanks!", createdAt="2026-12-15T23:59:00Z")]
+    assert m.pr_item(p)["event_id"] == event["id"]
+    p["comments"]["nodes"][0]["author"] = {"login": "kvnloo"}
+    assert not m.pr_item(p)
+
+
+@pytest.mark.parametrize("repo,body", [
+    ("NVIDIA/nvidia-container-toolkit", "@kvnloo please squash, sign-off for DCO and cryptographically sign your commit."),
+    ("NVIDIA/nvidia-container-toolkit", "Please squash your commits."),
+    ("zed-industries/zed", "Could we filter empty paths instead?"),
+    ("org/project", "Please use signed commits."),
+    ("org/project", "Only human-written replies are allowed."),
+])
+def test_owner_policy_immediate_never_dispatch(tmp_path, monkeypatch, repo, body):
+    m = inbox(tmp_path, monkeypatch)
+    p = normal_reply("issue", body=body, hours=1)
+    p["url"] = f"https://github.com/{repo}/pull/2118"
+    feed(m, p)
+    items = m.upstream_items()
+    assert items[0]["owner_decision"]
+    assert m.run_sla_alert(dry_run=True)["items"][0]["tag"] == "OWNER"
+    m.create_card = lambda *a: pytest.fail("owner-only card dispatched")
+    assert m.triage(items, False)["owner"] == [p["url"]]
+
+
+def test_sla_failures_red_even_with_fresh_poll_then_recover(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    previous = "2026-12-15T23:40:00Z"
+    m.save(m.STATE, {"last_poll": m.iso(m.now()), "last_sla_check": previous, "own_threads": {}})
+    m.scan = lambda *a, **kw: []
+
+    def fail():
+        raise m.CacheDown("missing page")
+
+    m.open_prs = fail
+    m.cmd_poll()
+    m.cmd_poll()
+    assert not m.check_invariants()["ok"]
+    state = m.load(m.STATE, {})
+    assert state["last_sla_check"] == previous and state["sla_consecutive_failures"] == 2
+    assert "missing page" in state["last_sla_error"]
+    feed(m)
+    m.run_sla_alert(dry_run=True)
+    assert not m.check_invariants()["ok"]
+    m.run_sla_alert()
+    state = m.load(m.STATE, {})
+    assert state["last_sla_check"] == m.iso(m.now()) and state["sla_consecutive_failures"] == 0
+    assert not state.get("last_sla_error") and m.check_invariants()["ok"]
+
+
+def test_triage_failure_visible_until_real_recovery(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    m.save(m.STATE, {"last_poll": m.iso(m.now()), "last_sla_check": m.iso(m.now()), "own_threads": {}})
+    run = m.subprocess.run
+
+    def controlled(cmd, **kwargs):
+        if "owed" in cmd:
+            return m.subprocess.CompletedProcess(cmd, status, "[]", "scan failed")
+        return run(cmd, **kwargs)
+
+    monkeypatch.setattr(m.subprocess, "run", controlled)
+    status = 1
+    with pytest.raises(m.CacheDown):
+        m.cmd_triage(False)
+    assert not m.check_invariants()["ok"] and "scan failed" in m.load(m.STATE, {})["last_triage_error"]
+    status = 0
+    m.cmd_triage(True)
+    assert not m.check_invariants()["ok"]
+    m.cmd_triage(False)
+    assert m.load(m.STATE, {})["last_triage_ok"] == m.iso(m.now()) and m.check_invariants()["ok"]
+
+
+def test_offline_does_not_displace_live_debt(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    feed(m, normal_reply())
+    m.cmd_owed(upstream_only=True)
+    snapshot = m.OWED.read_bytes()
+    m.cmd_owed(upstream_only=True, live=False)
+    assert m.OWED.read_bytes() == snapshot
+
+
+@pytest.mark.parametrize("policy", [
+    "Do not use AI to generate replies to review comments or issue discussions.",
+    "Please sign our Contributor License Agreement before submitting a patch.",
+    "Every commit must be signed with GPG.",
+    "All commits require a DCO sign-off.",
+])
+def test_live_repo_contribution_requirements_block_dispatch(tmp_path, monkeypatch, policy):
+    m = inbox(tmp_path, monkeypatch)
+    p = normal_reply()
+    p["repository"] = {"contributingGuidelines": {"body": policy}}
+    assert m.pr_item(p)["owner_decision"]
+
+
+def test_closed_review_does_not_mask_new_human_question(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = pr(1, False)
+    p["commits"]["nodes"][0]["commit"]["committedDate"] = "2026-12-12T01:00:00Z"
+    p["headRefOid"] = "b"*40
+    p["comments"] = normal_reply("issue")["comments"]
+    feed(m, p)
+    assert m.run_sla_alert(dry_run=True)["items"][0]["tag"] == "COMMENT"
+    assert m.triage(m.upstream_items(), True)["planned"]
+
+
+def test_bot_review_cannot_displace_unanswered_maintainer_inline(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = pr(1, False)
+    review = p["reviews"]["nodes"][0]
+    review.update(author={"login": "github-actions", "__typename": "Bot"}, createdAt="2026-12-15T18:00:00Z")
+    inline = dict(normal_reply("issue", "COLLABORATOR", "This API is being removed upstream.", 10)["comments"]["nodes"][0],
+                  id="inline", url=p["url"] + "#discussion_r12")
+    p["reviewThreads"]["nodes"] = [{"isResolved": False, "comments": {"nodes": [inline]}}]
+    feed(m, p)
+    item = m.upstream_items()[0]
+    assert item["pending"] and item["human_reply"] and item["event_id"] == "inline"
+    assert m.run_sla_alert(dry_run=True)["items"][0]["tag"] == "CHANGES_REQ"
+
+
+def test_negative_policy_and_approved_status_are_not_requests(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = normal_reply()
+    p["repository"] = {"contributingGuidelines": {
+        "body": "Contributing does not\nrequire signing a Contributor License Agreement (CLA) or a DCO."}}
+    assert not m.pr_item(p)["owner_decision"]
+    p = normal_reply("issue", body="QA passed. All set to merge! Our workflows need reconfiguring.")
+    p["reviewDecision"] = "APPROVED"
+    assert not m.pr_item(p)
+
+
+def test_owed_failure_marks_inbox_and_preserves_last_snapshot(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    m.save(m.STATE, {"last_poll": m.iso(m.now()), "last_sla_check": m.iso(m.now()), "own_threads": {}})
+    feed(m, normal_reply())
+    m.cmd_owed(upstream_only=True)
+    good = m.OWED.read_bytes()
+
+    def fail():
+        raise m.CacheDown("incomplete response")
+
+    m.open_prs = fail
+    with pytest.raises(m.CacheDown):
+        m.cmd_owed(upstream_only=True)
+    assert not m.check_invariants()["ok"] and m.OWED.read_bytes() == good
+    feed(m)
+    m.cmd_owed(upstream_only=True)
+    assert m.check_invariants()["ok"]
+
+
+def test_reject_truncated_inline_discussion(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = dict(pr(), updatedAt=m.iso(m.now()))
+    p["reviewThreads"]["nodes"] = [{"isResolved": False, "comments": {"nodes": [], "totalCount": 1}}]
+    for key in ("comments", "reviews", "reviewThreads"):
+        p[key]["totalCount"] = len(p[key]["nodes"])
+    m.inbox_fetch = lambda path, deadline, query=None: ({"data": {"nodes": [p]}} if query else
+        {"total_count": 1, "items": [{"node_id": p["id"], "html_url": p["url"]}]})
+    with pytest.raises(m.CacheDown, match="truncated discussion"):
+        m.open_prs()
+
+
+def test_maintainer_grace_and_acknowledgement_filter(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = normal_reply("issue", "MEMBER", "Please rename this method.", hours=3)
+    feed(m, p)
+    assert m.run_sla_alert(dry_run=True)["suppressed"][0]["reason"] == "within SLA"
+    m.now = lambda: m.parse("2026-12-16T01:16:00Z")
+    assert m.run_sla_alert(dry_run=True)["due_count"] == 1
+    assert not m.pr_item(normal_reply(body="Thanks for the fix! Looks good to me."))
+
+
+def test_empty_discussions_are_counted_without_fetching_bodies(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    search_fixture(m, lambda n, order: (90, range(1, 91)))
+    search = m.inbox_fetch
+    queries = []
+
+    def fetch(path, deadline, query=None):
+        if not query:
+            return search(path, deadline)
+        queries.append(query)
+        return {"data": {"nodes": [
+            dict(id=str(i), updatedAt=m.iso(m.now()), comments={"totalCount": 0},
+                 reviews={"totalCount": 0}, reviewThreads={"totalCount": 0})
+            for i in range(1, 91)]}}
+
+    m.inbox_fetch = fetch
+    assert m.open_prs() == [] and m.open_prs() == []
+    assert len(queries) == 1 and "body" not in queries[0]
+    assert len(m.load(tmp_path / "open-pr-index.json", {})) == 90
