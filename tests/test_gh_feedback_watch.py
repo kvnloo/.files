@@ -717,6 +717,48 @@ def test_cached_search_reconciles_drift_and_new_tail(tmp_path, monkeypatch, star
     assert {p["number"] for p in rows} >= set(range(1, end + 1))
 
 
+@pytest.mark.parametrize("elapsed,missing", [(4, False), (19, False), (19, True)])
+def test_detail_batches_share_remaining_search_budget(tmp_path, monkeypatch, elapsed, missing):
+    from types import SimpleNamespace
+
+    m = inbox(tmp_path, monkeypatch)
+    clock = 0
+    m.time = SimpleNamespace(monotonic=lambda: clock)
+    search_fixture(m, lambda n, order: (32, range(1, 33)))
+    fetch = m.inbox_fetch
+    sizes = []
+
+    def timed_fetch(path, deadline, query=None):
+        nonlocal clock
+        assert deadline == 24
+        if not query:
+            clock = elapsed
+        else:
+            ids = _json.loads(query.split("ids:")[1].split(")")[0])
+            size = len(ids)
+            sizes.append(size)
+            if missing and "1" in ids:
+                return {"data": {"nodes": []}}
+            # Observed through the proxy: 32 details took about 8s,
+            # while batches of 10-11 finished in under 4s in parallel.
+            if deadline - clock < (8 if size > 11 else 4):
+                raise m.CacheDown("inbox request failed: timed out")
+        return fetch(path, deadline, query)
+
+    m.inbox_fetch = timed_fetch
+    if missing:
+        m.save(m.OWED, {"complete": True, "items": []})
+        previous = m.OWED.read_bytes()
+        with pytest.raises(m.CacheDown, match="1 incomplete batches.*missing PR details"):
+            m.cmd_owed(upstream_only=True)
+        assert m.OWED.read_bytes() == previous
+        assert sorted(sizes) == [10, 11, 11]
+        return
+    rows = m.open_prs()
+    assert sorted(p["number"] for p in rows) == list(range(1, 33))
+    assert sorted(sizes) == ([32] if elapsed == 4 else [10, 11, 11])
+
+
 def test_refuse_short_duplicate_or_over_limit_search_pages(tmp_path, monkeypatch):
     m = inbox(tmp_path, monkeypatch)
     for pages in (lambda n, order: (315, range(100)),
