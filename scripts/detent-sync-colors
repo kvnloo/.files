@@ -1,19 +1,34 @@
 #!/usr/bin/env bash
 # Send the desktop colours (Noctalia's colors.json, which pywal fills from the live wallpaper)
-# to the Detent launcher's "hyprland" theme on each phone. Run by detent-sync-colors.path
-# whenever the colours change; safe to run by hand at any time.
+# to the Detent launcher's "hyprland" theme and t3code's Desktop theme on each phone. Run by
+# detent-sync-colors.path whenever the colours change; safe to run by hand at any time.
 #   DETENT_SERIALS   space-separated ro.serialno values (default: the S25 Ultra)
 #   DETENT_PACKAGES  Detent packages to try (default: the fork builds, then stock)
+#   T3CODE_PACKAGES  t3code packages to notify (default: z0live, preview, prod)
 set -uo pipefail
 # Settings shared by the phone scripts (scripts/phone-setup init writes this file).
 [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/phone-setup/env ]] && source "${XDG_CONFIG_HOME:-$HOME/.config}/phone-setup/env"
 COLORS=${DETENT_COLORS:-$HOME/.config/noctalia/colors.json}
 SERIALS=${DETENT_SERIALS:-${PHONE_SERIAL:-R5CY93G2WNH}}
 PACKAGES=${DETENT_PACKAGES:-${DETENT_PACKAGE:+$DETENT_PACKAGE }app.detent.launcher.kvn app.detent.launcher.hypr app.detent.launcher}
+T3CODE_PACKAGES=${T3CODE_PACKAGES:-com.t3tools.t3code.z0live com.t3tools.t3code.preview com.t3tools.t3code}
 [[ -r $COLORS ]] || { echo "no $COLORS" >&2; exit 0; }
 bg=$(jq -r '.mSurface // empty' "$COLORS"); fg=$(jq -r '.mOnSurface // empty' "$COLORS"); acc=$(jq -r '.mPrimary // empty' "$COLORS")
+on_primary=$(jq -r '.mOnPrimary // empty' "$COLORS")
+secondary=$(jq -r '.mSecondary // empty' "$COLORS")
+surface_variant=$(jq -r '.mSurfaceVariant // empty' "$COLORS")
+outline=$(jq -r '.mOutline // empty' "$COLORS")
+error=$(jq -r '.mError // empty' "$COLORS")
 bg=${bg#\#}; fg=${fg#\#}; acc=${acc#\#}  # the device shell reads "#" as a comment
+on_primary=${on_primary#\#}; secondary=${secondary#\#}; surface_variant=${surface_variant#\#}; outline=${outline#\#}; error=${error#\#}
 [[ -n $bg && -n $fg && -n $acc ]] || { echo "colors.json lacks mSurface/mOnSurface/mPrimary" >&2; exit 1; }
+
+t3_extras=(--es surface "$bg" --es onSurface "$fg" --es primary "$acc")
+[[ -n $on_primary ]] && t3_extras+=(--es onPrimary "$on_primary")
+[[ -n $secondary ]] && t3_extras+=(--es secondary "$secondary")
+[[ -n $surface_variant ]] && t3_extras+=(--es surfaceVariant "$surface_variant")
+[[ -n $outline ]] && t3_extras+=(--es outline "$outline")
+[[ -n $error ]] && t3_extras+=(--es error "$error")
 
 # Map each connected adb transport to its hardware serial.
 declare -A transport
@@ -33,6 +48,12 @@ for serial in $SERIALS; do
     out=$(timeout 15 adb -s "$t" shell am broadcast -f 0x20 -a app.detent.launcher.SET_COLORS \
       -n "$pkg/app.detent.launcher.ColorsReceiver" --es bg "$bg" --es fg "$fg" --es accent "$acc" </dev/null 2>&1)
     if grep -q 'result=1' <<<"$out"; then echo "$serial $pkg: bg=$bg fg=$fg accent=$acc"; sent=1; fi
+  done
+  for pkg in $T3CODE_PACKAGES; do
+    timeout 10 adb -s "$t" shell pm path "$pkg" </dev/null >/dev/null 2>&1 || continue
+    out=$(timeout 15 adb -s "$t" shell am broadcast -f 0x20 -a com.t3tools.t3code.SET_COLORS \
+      -n "$pkg/expo.modules.z0windowglass.T3DesktopColorsReceiver" "${t3_extras[@]}" </dev/null 2>&1)
+    if grep -q 'result=1' <<<"$out"; then echo "$serial $pkg: surface=$bg onSurface=$fg primary=$acc"; fi
   done
   [[ $sent == 1 ]] || { echo "$serial: no Detent build with the colour receiver" >&2; rc=1; }
 done
