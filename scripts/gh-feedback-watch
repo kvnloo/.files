@@ -710,7 +710,13 @@ def open_prs():
                         fresh[p["id"]] = {"version": 2, "updatedAt": p["updatedAt"],
                                           "active": False, "checked": iso(now())}
             ids = sorted(index.keys() - fresh.keys())
-        batches = [pool.submit(details, ids[i:i+40]) for i in range(0, len(ids), 40)]
+        # A reverse search pass can leave less time than one large detail
+        # request needs. Share that remaining time across ghcache's three
+        # upstream slots. Keep small requests and large sweeps unchanged.
+        width = 40
+        if 20 < len(ids) <= 80 and deadline - time.monotonic() < 10:
+            width = (len(ids) + 2) // 3
+        batches = [pool.submit(details, ids[i:i+width]) for i in range(0, len(ids), width)]
         prs = []
         failures = []
         for batch in batches:

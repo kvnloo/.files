@@ -126,7 +126,7 @@ def test_recorded_reply_fixture(case, tmp_path, monkeypatch):
 def test_mention_is_bounded_and_case_insensitive(tmp_path, monkeypatch):
     mod = load(tmp_path, monkeypatch)
     assert mod.attribution("comment", "ping @KvnLoo please") == "mention"
-    for text in ("@kvnloo-x this is AI slop", "mail me@kvnloo.com AI slop", "@kvnloobot AI slop"):
+    for text in ("@kvnloo-x this is AI slop", "mail <private:email> AI slop", "@kvnloobot AI slop"):
         assert mod.attribution("comment", text) is None, text
         assert mod.classify(text, None, "comment")[0] == "feedback"
 
@@ -338,7 +338,7 @@ def test_notify_failure_records_receipt_and_trips_doctor_invariant(tmp_path, mon
     monkeypatch.setattr(mod, "DIGEST", tmp_path / "digest.md")
     monkeypatch.setattr(mod, "RECEIPTS", tmp_path / "notify_receipts.jsonl")
 
-    # Failing notifier (reproduces broken `hermes -p tek send -t telegram`!)
+    # Failing notifier (reproduces broken `hermes -p <private:profile-name> send -t telegram`!)
     bad_notify = tmp_path / "z0-phone-notify"
     bad_notify.write_text("#!/bin/sh\nif [ \"$1\" = \"--check\" ]; then echo 'no telegram' >&2; exit 1; fi\necho 'no targets found' >&2\nexit 1\n")
     bad_notify.chmod(0o755)
@@ -715,6 +715,48 @@ def test_cached_search_reconciles_drift_and_new_tail(tmp_path, monkeypatch, star
     rows = m.open_prs()
     assert len(rows) == len({p["id"] for p in rows})
     assert {p["number"] for p in rows} >= set(range(1, end + 1))
+
+
+@pytest.mark.parametrize("elapsed,missing", [(4, False), (19, False), (19, True)])
+def test_detail_batches_share_remaining_search_budget(tmp_path, monkeypatch, elapsed, missing):
+    from types import SimpleNamespace
+
+    m = inbox(tmp_path, monkeypatch)
+    clock = 0
+    m.time = SimpleNamespace(monotonic=lambda: clock)
+    search_fixture(m, lambda n, order: (32, range(1, 33)))
+    fetch = m.inbox_fetch
+    sizes = []
+
+    def timed_fetch(path, deadline, query=None):
+        nonlocal clock
+        assert deadline == 24
+        if not query:
+            clock = elapsed
+        else:
+            ids = _json.loads(query.split("ids:")[1].split(")")[0])
+            size = len(ids)
+            sizes.append(size)
+            if missing and "1" in ids:
+                return {"data": {"nodes": []}}
+            # Observed through the proxy: 32 details took about 8s,
+            # while batches of 10-11 finished in under 4s in parallel.
+            if deadline - clock < (8 if size > 11 else 4):
+                raise m.CacheDown("inbox request failed: timed out")
+        return fetch(path, deadline, query)
+
+    m.inbox_fetch = timed_fetch
+    if missing:
+        m.save(m.OWED, {"complete": True, "items": []})
+        previous = m.OWED.read_bytes()
+        with pytest.raises(m.CacheDown, match="1 incomplete batches.*missing PR details"):
+            m.cmd_owed(upstream_only=True)
+        assert m.OWED.read_bytes() == previous
+        assert sorted(sizes) == [10, 11, 11]
+        return
+    rows = m.open_prs()
+    assert sorted(p["number"] for p in rows) == list(range(1, 33))
+    assert sorted(sizes) == ([32] if elapsed == 4 else [10, 11, 11])
 
 
 def test_refuse_short_duplicate_or_over_limit_search_pages(tmp_path, monkeypatch):
