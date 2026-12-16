@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""z0-phone-notify: reliable phone alert sink for gh-feedback-watch & fix-replay.
+
+Usage:
+  z0-phone-notify --check                      verify a live notification sink is configured (no send)
+  z0-phone-notify SOURCE TITLE TEXT            deliver `[CIRCADIAN_CLASS] TITLE :: TEXT` to Telegram
+
+Sinks (checked in order):
+  1. Direct Telegram Bot API via Z0_TG_DIR/{bot-token,chat-id} (default ~/.local/state/asks/tg) —
+     same active bot/channel used by asks-digest, <300 ms, zero Hermes CLI startup overhead.
+  2. Fallback to `hermes -p tek send -t telegram -q` when Z0_TG_DIR is absent or Z0_PREFER_HERMES=1.
+
+Test isolation (never touches live credentials or network):
+  Z0_NOTIFY_DRYRUN=1   print sanitized JSON dispatch plan after Z0_NOTIFY_ARGV marker and exit 0.
+  Z0_TG_DIR=<path>     override Telegram token/chat-id directory (for scratch fixture tests).
+  Z0_HERMES_BIN=<path> override hermes binary (for scratch fixture tests).
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+DEFAULT_TG_DIR = Path.home() / ".local/state/asks/tg"
+TOKEN_RE = re.compile(r"\b\d{8,12}:[A-Za-z0-9_-]{25,}\b")
+
+
+def redact(text: str, token: str = "") -> str:
+    s = str(text or "")
+    if token:
+        s = s.replace(token, "[redacted-token]")
+    return TOKEN_RE.sub("[redacted-token]", s)
+
+
+def _tg_dir() -> Path:
+    return Path(os.environ.get("Z0_TG_DIR") or DEFAULT_TG_DIR)
+
+
+def _read_tg_creds():
+    d = _tg_dir()
+    tok_p, chat_p = d / "bot-token", d / "chat-id"
+    if not (tok_p.is_file() and chat_p.is_file()):
+        return None, None
+    tok = tok_p.read_text(encoding="utf-8").strip()
+    chat = chat_p.read_text(encoding="utf-8").strip()
+    if not tok or not chat:
+        return None, None
+    return tok, chat
+
+
+def _hermes_bin() -> str:
+    return os.environ.get("Z0_HERMES_BIN") or shutil.which("hermes") or str(Path.home() / ".local/bin/hermes")
+
+
+def _hermes_has_telegram() -> tuple[bool, str]:
+    hb = _hermes_bin()
+    if not Path(hb).exists():
+        return False, f"hermes binary not found at {hb}"
+    try:
+        r = subprocess.run([hb, "-p", "tek", "send", "--list", "telegram"],
+                           capture_output=True, text=True, timeout=20)
+    except Exception as e:
+        return False, f"hermes --list failed: {e}"
+    if r.returncode == 0:
+        return True, "hermes-tek-telegram"
+    msg = (r.stderr or r.stdout or f"exit {r.returncode}").strip().splitlines()[-1]
+    return False, msg
+
+
+def cmd_check() -> int:
+    prefer_hermes = os.environ.get("Z0_PREFER_HERMES") == "1"
+    tok, chat = _read_tg_creds()
+    if tok and chat and not prefer_hermes:
+        print(json.dumps({"ok": True, "sink": "asks-tg", "tg_dir": str(_tg_dir())}))
+        return 0
+    ok, detail = _hermes_has_telegram()
+    if ok:
+        print(json.dumps({"ok": True, "sink": detail}))
+        return 0
+    if tok and chat:
+        print(json.dumps({"ok": True, "sink": "asks-tg-fallback", "tg_dir": str(_tg_dir())}))
+        return 0
+    print(json.dumps({
+        "ok": False,
+        "error": f"no configured Telegram sink (asks-tg missing in {_tg_dir()}; hermes-tek: {detail})",
+    }), file=sys.stderr)
+    return 1
+
+
+def _send_telegram_api(token: str, chat_id: str, body: str) -> tuple[bool, str]:
+    payload = json.dumps({"chat_id": chat_id, "text": body[:4000], "disable_web_page_preview": True}).encode()
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendMessage",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            resp = json.loads(r.read().decode("utf-8") or "{}")
+        if resp.get("ok"):
+            return True, f"message_id={(resp.get('result') or {}).get('message_id')}"
+        return False, redact(f"telegram api error: {resp.get('description') or resp}", token)
+    except urllib.error.HTTPError as e:
+        try:
+            err_body = e.read().decode("utf-8", errors="replace")
+        except Exception:
+            err_body = ""
+        return False, redact(f"telegram HTTP {e.code}: {err_body[:200]}", token)
+    except Exception as e:
+        return False, redact(f"telegram transport error: {e}", token)
+
+
+def _send_hermes(body: str) -> tuple[bool, str]:
+    hb = _hermes_bin()
+    if not Path(hb).exists():
+        return False, f"hermes binary not found at {hb}"
+    try:
+        r = subprocess.run([hb, "-p", "tek", "send", "-t", "telegram", "-q", body],
+                           capture_output=True, text=True, timeout=50)
+        if r.returncode == 0:
+            return True, "hermes-tek-telegram"
+        err = (r.stderr or r.stdout or f"exit {r.returncode}").strip()
+        return False, redact(err[:240])
+    except Exception as e:
+        return False, redact(f"hermes send error: {e}")
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--check"]:
+        return cmd_check()
+    if len(argv) < 3:
+        print("usage: z0-phone-notify [--check | SOURCE TITLE TEXT]", file=sys.stderr)
+        return 2
+    source, title, text = argv[0], argv[1], argv[2]
+    cls = os.environ.get("CIRCADIAN_CLASS", "info")
+    body = f"[{cls}] {title} :: {text}"
+
+    prefer_hermes = os.environ.get("Z0_PREFER_HERMES") == "1"
+    tok, chat = _read_tg_creds()
+
+    if os.environ.get("Z0_NOTIFY_DRYRUN") == "1":
+        sink = "asks-tg" if (tok and chat and not prefer_hermes) else ("hermes-tek" if prefer_hermes else ("asks-tg" if tok and chat else "none"))
+        plan = {"dry_run": True, "sink": sink, "source": source, "tg_dir": str(_tg_dir()), "body_len": len(body)}
+        print("Z0_NOTIFY_ARGV " + json.dumps(plan, sort_keys=True))
+        return 0 if sink != "none" else 1
+
+    errors = []
+    if tok and chat and not prefer_hermes:
+        ok, info = _send_telegram_api(tok, chat, body)
+        if ok:
+            return 0
+        errors.append(f"asks-tg: {info}")
+
+    ok, info = _send_hermes(body)
+    if ok:
+        return 0
+    errors.append(f"hermes-tek: {info}")
+
+    if tok and chat and prefer_hermes:
+        ok, info = _send_telegram_api(tok, chat, body)
+        if ok:
+            return 0
+        errors.append(f"asks-tg-fallback: {info}")
+
+    print("z0-phone-notify failed: " + " | ".join(errors), file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
