@@ -6,6 +6,7 @@ import fcntl
 import importlib.machinery
 import importlib.util
 import threading
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -294,7 +295,7 @@ def test_z0_phone_notify_dryrun_guard_and_token_redaction(tmp_path):
     (fake_tg / "chat-id").write_text("999999999\n")
 
     env = dict(os.environ, Z0_TG_DIR=str(fake_tg), Z0_NOTIFY_DRYRUN="1", CIRCADIAN_CLASS="decision")
-    r = subprocess.run(["/opt/homebrew/bin/python3", str(NOTIFY_SCRIPT), "gh-feedback", "GH correction", "Up @kvnloo"],
+    r = subprocess.run([sys.executable, str(NOTIFY_SCRIPT), "gh-feedback", "GH correction", "Up @kvnloo"],
                        capture_output=True, text=True, env=env, timeout=15)
     assert r.returncode == 0, r.stderr
     assert "Z0_NOTIFY_ARGV " in r.stdout
@@ -310,7 +311,7 @@ def test_z0_phone_notify_dryrun_guard_and_token_redaction(tmp_path):
         _assert_no_live_paths(leaked, tmp_path)
 
     # --check succeeds on scratch tg_dir and fails when both sinks are missing
-    chk_ok = subprocess.run(["/opt/homebrew/bin/python3", str(NOTIFY_SCRIPT), "--check"],
+    chk_ok = subprocess.run([sys.executable, str(NOTIFY_SCRIPT), "--check"],
                             capture_output=True, text=True,
                             env=dict(os.environ, Z0_TG_DIR=str(fake_tg), Z0_HERMES_BIN=str(tmp_path / "no-hermes")),
                             timeout=15)
@@ -320,7 +321,7 @@ def test_z0_phone_notify_dryrun_guard_and_token_redaction(tmp_path):
     bad_hermes = tmp_path / "bad-hermes"
     bad_hermes.write_text("#!/bin/sh\necho 'no targets found' >&2\nexit 1\n")
     bad_hermes.chmod(0o755)
-    chk_fail = subprocess.run(["/opt/homebrew/bin/python3", str(NOTIFY_SCRIPT), "--check"],
+    chk_fail = subprocess.run([sys.executable, str(NOTIFY_SCRIPT), "--check"],
                               capture_output=True, text=True,
                               env=dict(os.environ, Z0_TG_DIR=str(tmp_path / "missing-tg"), Z0_HERMES_BIN=str(bad_hermes)),
                               timeout=15)
@@ -330,6 +331,7 @@ def test_z0_phone_notify_dryrun_guard_and_token_redaction(tmp_path):
 def test_notify_failure_records_receipt_and_trips_doctor_invariant(tmp_path, monkeypatch, capsys):
     """Invariant I-3 & I-4: a failing notifier must never vanish silently; receipt + doctor catch it."""
     mod = load(tmp_path, monkeypatch)
+    mod.now = lambda: mod.parse("2026-12-15T16:00:00Z")
     monkeypatch.setattr(mod, "STATE", tmp_path / "state.json")
     monkeypatch.setattr(mod, "LOG", tmp_path / "feedback.jsonl")
     monkeypatch.setattr(mod, "BACKOFF", tmp_path / "BACKOFF.json")
@@ -418,108 +420,262 @@ def test_owed_resolves_member_approved_pr_and_flags_unverified_cache(tmp_path, m
     assert len(items) == 1 and items[0]["live_verified"] is False
 
 
+def inbox(tmp_path, monkeypatch):
+    m = load(tmp_path, monkeypatch)
+    for name in ("LOG", "OWED", "STATE", "RECEIPTS", "BACKOFF", "DIGEST", "NOTIFY"):
+        monkeypatch.setattr(m, name, tmp_path / name)
+    m.now = lambda: m.parse("2026-12-16T00:16:00Z")
+    m.NOTIFY.write_text("#!/bin/sh\necho sent >> " + str(tmp_path / "sent") + "\n")
+    m.NOTIFY.chmod(0o755)
+    return m
+
+
+def pr(number=1, bump=True):
+    url = f"https://github.com/org/project/pull/{number}"
+    event = dict(id="r", url=url + "#review", author=dict(login="dev", __typename="User"),
+                 authorAssociation="CONTRIBUTOR", createdAt="2026-10-01T02:00:00Z",
+                 body="Please fix this", state="CHANGES_REQUESTED", commit={"oid": "a"*40})
+    comment = dict(event, id="c", createdAt="2026-12-15T22:51:35Z", body="Up @kvnloo", url=url+"#issuecomment-1")
+    comment.pop("state")
+    return dict(id=str(number), number=number, title="Fix", url=url, state="OPEN", headRefOid="a"*40,
+                author={"login":"kvnloo"}, reviewDecision="CHANGES_REQUESTED", isDraft=False,
+                comments=dict(nodes=[comment] if bump else []), reviews=dict(nodes=[event]),
+                reviewThreads=dict(nodes=[]), commits=dict(nodes=[dict(commit=dict(committedDate="2026-09-30T01:00:00Z"))]))
+
+
+def feed(m, *prs):
+    m.open_prs = lambda: list(prs)
+
+
+def test_sla_new_bump_stale_cache_and_cooldown(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = pr()
+    feed(m, p)
+    key = "org/project#1"
+    stamp = p["comments"]["nodes"][0]["createdAt"]
+    m.save(m.STATE, {"sla_resolved": {key: stamp}, "sla_alerted": {key: {
+        "at": stamp, "latest_at": stamp, "event_id": "earlier"}}})
+    assert m.run_sla_alert()["sent"]
+    assert m.run_sla_alert()["due_count"] == 0
+    p["comments"]["nodes"][0]["id"] = "same-second-new-id"
+    assert m.run_sla_alert()["sent"]
+    m.now = lambda: m.parse("2026-12-17T00:17:00Z")
+    assert m.run_sla_alert()["sent"]
+    assert len((tmp_path / "sent").read_text().splitlines()) == 3
+
+
+def test_sla_only_marks_delivered_rows_and_respects_quiet(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    feed(m, *(pr(i, False) for i in range(1, 11)))
+    m.now = lambda: m.parse("2026-12-16T05:01:00Z")
+    result = m.run_sla_alert()
+    assert result["due_count"] == 10 and not result["sent"] and result["quiet"]
+    assert not m.RECEIPTS.exists()
+    m.now = lambda: m.parse("2026-12-16T14:00:00Z")
+    assert m.run_sla_alert()["sent"]
+    assert len(m.load(m.STATE, {})["sla_alerted"]) == 8
+    assert m.run_sla_alert(dry_run=True)["due_count"] == 2
+
+
+def test_unverified_is_not_zero(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    def down():
+        raise m.CacheDown("held")
+    m.open_prs = down
+    with pytest.raises(m.CacheDown):
+        m.run_sla_alert(dry_run=True)
+
+
+def test_no_third_party_or_sleep_pings(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    row = dict(id="c", at=m.iso(m.now()), repo="org/project", number=1, body="AI slop",
+               author="dev", hit="AI slop", url=pr()["url"], own_thread=False, **{"class": "complaint"})
+    m.record([row], True)
+    m.now = lambda: m.parse("2026-12-16T06:00:00Z")
+    m.record([dict(row, own_thread=True, id="d")], True)
+    assert not m.RECEIPTS.exists()
+    assert "org/project" in m.load(m.BACKOFF, {})
+
+
+def test_inbox_triage_dedup_and_backoff(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    feed(m, pr())
+    created = []
+    m.create_card = lambda item, key: created.append(key) or "t_example"
+    items = m.upstream_items()
+    assert m.triage(items, True)["planned"] and not created
+    m.save(m.BACKOFF, {"org/project":{"items":[]}})
+    assert not m.triage(items, False)["created"]
+    m.save(m.BACKOFF, {})
+    assert m.triage(items, False)["created"]
+    assert not m.triage(items, False)["created"] and len(created) == 1
+
+
 def test_sla_alert_threshold_dedup_cache_and_retrigger(tmp_path, monkeypatch):
-    """Invariant I-6: 4h inbox SLA alerts ONLY live-verified P0-P2 upstream blockers >=4h,
-    caches resolved threads (0 repeat API calls), deduplicates within 24h, and re-alerts on a new reply."""
-    from datetime import timedelta
-    mod = load(tmp_path, monkeypatch)
-    monkeypatch.setattr(mod, "STATE", tmp_path / "state.json")
-    monkeypatch.setattr(mod, "LOG", tmp_path / "feedback.jsonl")
-    monkeypatch.setattr(mod, "RECEIPTS", tmp_path / "notify_receipts.jsonl")
-    sent_log = tmp_path / "sent.txt"
-    mock_notify = tmp_path / "z0-phone-notify"
-    mock_notify.write_text(f"#!/bin/sh\necho \"CALL $1 | $2\" >> {sent_log}\nexit 0\n")
-    mock_notify.chmod(0o755)
-    monkeypatch.setattr(mod, "NOTIFY", mock_notify)
+    m = inbox(tmp_path, monkeypatch)
+    stale = pr(1, False)
+    new = pr(2, False)
+    new["reviews"]["nodes"][0]["createdAt"] = "2026-12-15T23:59:00Z"
+    other = dict(pr(3), author={"login": "another-user"})
+    merged = dict(pr(4), state="MERGED")
+    approved = dict(pr(5, False), reviewDecision="APPROVED")
+    approved["reviews"]["nodes"] = []
+    answered = dict(pr(6), reviewDecision=None)
+    answered["comments"]["nodes"].append(dict(answered["comments"]["nodes"][0],
+                                             author={"login": "kvnloo"}, createdAt="2026-12-15T23:40:00Z"))
+    feed(m, stale, new, other, merged, approved, answered)
+    first = m.run_sla_alert()
+    assert first["sent"] and [i["number"] for i in first["items"]] == [1]
+    assert first["suppressed"][0]["reason"] == "within SLA"
+    assert not m.run_sla_alert()["sent"]
+    new["comments"] = pr()["comments"]
+    new["comments"]["nodes"][0]["createdAt"] = "2026-12-16T00:15:00Z"
+    assert m.run_sla_alert()["items"][0]["number"] == 2
 
-    t_old = mod.iso(mod.now() - timedelta(hours=6))
-    t_fresh = mod.iso(mod.now() - timedelta(hours=1))
-    rows = [
-        # Should ALERT: >=4h, P1 CHANGES_REQUESTED, live open & unanswered
-        {"id": "review:1", "at": t_old, "repo": "BabylonJS/Babylon.js", "number": 19378, "title": "ComputeEffect",
-         "reason": "comment", "kind": "review", "author": "Popov72", "class": "correction", "own_thread": True,
-         "review_state": "CHANGES_REQUESTED", "url": "https://github.com/BabylonJS/Babylon.js/pull/19378#r1",
-         "body": "Two regressions are inline."},
-        # Should SKIP: only 1h old (< 4h SLA)
-        {"id": "review:2", "at": t_fresh, "repo": "langchain-ai/design-agent", "number": 104, "title": "exit code",
-         "reason": "author", "kind": "review", "author": "amal", "class": "correction", "own_thread": True,
-         "review_state": "CHANGES_REQUESTED", "url": "https://github.com/langchain-ai/design-agent/pull/104#r2",
-         "body": "One change before merge"},
-        # Should SKIP & cache in sla_resolved: already answered/approved
-        {"id": "comment:3", "at": t_old, "repo": "neovim/neovim", "number": 43178, "title": "dir",
-         "reason": "author", "kind": "comment", "author": "justinmk", "class": "complaint", "own_thread": True,
-         "review_state": None, "url": "https://github.com/neovim/neovim/pull/43178#c3", "body": "low-effort AI"},
-        # Should SKIP: ghcache unavailable (returns None -> live_verified=False)
-        {"id": "comment:4", "at": t_old, "repo": "foo/cache-miss", "number": 7, "title": "miss",
-         "reason": "mention", "kind": "comment", "author": "dev", "class": "correction", "own_thread": True,
-         "review_state": None, "url": "https://github.com/foo/cache-miss/pull/7#c4", "body": "Up @kvnloo"},
-        # Should SKIP: P3 plain feedback (not a blocker)
-        {"id": "comment:5", "at": t_old, "repo": "foo/chatter", "number": 8, "title": "nice",
-         "reason": "author", "kind": "comment", "author": "dev", "class": "feedback", "own_thread": True,
-         "review_state": None, "url": "https://github.com/foo/chatter/pull/8#c5", "body": "Looks neat!"},
-    ]
-    (tmp_path / "feedback.jsonl").write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
 
-    live_calls = []
+def test_snapshot_batches_bypass_poll_lock_and_refresh_new_events(tmp_path, monkeypatch, capsys):
+    m = inbox(tmp_path, monkeypatch)
+    p = dict(pr(), updatedAt="2026-12-16T00:15:00Z")
+    for k in ("comments", "reviews", "reviewThreads"):
+        p[k]["totalCount"] = len(p[k]["nodes"])
+    calls = []
 
-    def fake_live(repo, num, ts):
-        live_calls.append((repo, num))
-        if repo == "BabylonJS/Babylon.js":
-            return False, True  # our own PR, open & unanswered
-        if repo == "neovim/neovim":
-            return True, True   # already answered/approved
-        if repo == "derekross/omamobile":
-            return False, False  # third-party PR with CHANGES_REQUESTED to someone else!
-        if repo == "IfcOpenShell/IfcOpenShell":
-            return False, False  # third-party PR with stale pre-12-11 complaint class in log!
-        if repo == "bilawalsidhu/gods-eye-view":
-            return False, False  # third-party PR thank-you note mentioning 'duplicate'
-        return None, None        # cache unavailable
+    def fetch(path, deadline, query=None):
+        assert 0 < deadline - m.time.monotonic() <= 24
+        if not query:
+            return {"total_count": 1, "items": [{"node_id": p["id"], "updated_at": p["updatedAt"],
+                                                 "html_url": p["url"]}]}
+        calls.append(query)
+        return {"data": {"nodes": [p]}}
 
-    # Also include third-party CHANGES_REQUESTED, stale pre-12-11 complaint, & thank-you note to prove 0 false alarms
-    rows.extend([
-        {"id": "review:7", "at": t_old, "repo": "derekross/omamobile", "number": 1354, "title": "other PR",
-         "reason": "mention", "kind": "review", "author": "derekross", "class": "feedback", "own_thread": False,
-         "review_state": "CHANGES_REQUESTED", "url": "https://github.com/derekross/omamobile/pull/1354#r7",
-         "body": "Two points before merge."},
-        {"id": "comment:8", "at": t_old, "repo": "IfcOpenShell/IfcOpenShell", "number": 10484, "title": "third-party",
-         "reason": "comment", "kind": "comment", "author": "brunopostle", "class": "complaint", "own_thread": False,
-         "review_state": None, "url": "https://github.com/IfcOpenShell/IfcOpenShell/pull/10484#c8",
-         "body": "_Written with the help of an AI coding tool._ Looks good!"},
-        {"id": "comment:9", "at": t_old, "repo": "bilawalsidhu/gods-eye-view", "number": 719, "title": "third-party thanks",
-         "reason": "mention", "kind": "comment", "author": "daikaginza", "class": "correction", "own_thread": False,
-         "review_state": None, "url": "https://github.com/bilawalsidhu/gods-eye-view/pull/719#c9",
-         "body": "Thanks @kvnloo — good catch, fixed the duplicate entry in commit abc123."},
-    ])
-    (tmp_path / "feedback.jsonl").write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
+    m.inbox_fetch = fetch
+    with (tmp_path / ".lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert finishes(lambda: m.main(["owed", "--upstream-only", "--json"]))
+    assert _json.loads(capsys.readouterr().out)[0]["event_id"] == "c"
+    assert m.upstream_items()[0]["pending"] and len(calls) == 2
+    p["state"] = "CLOSED"
+    assert m.upstream_items() == [] and m.upstream_items() == [] and len(calls) == 3
+    m.LOG.write_text(_json.dumps({"at": m.iso(m.now()), "url": p["url"], "own_thread": True}))
+    assert m.upstream_items() == [] and len(calls) == 4
 
-    monkeypatch.setattr(mod, "_thread_live_status", fake_live)
 
-    # 1. First pass: alerts ONLY BabylonJS#19378 in 1 batched message, skips fresh/P3/third-party/stale-log
-    res1 = mod.run_sla_alert(sla_hours=4.0, cooldown_hours=24.0, days=14, dry_run=False)
-    assert res1["due_count"] == 1 and res1["sent"] is True
-    assert res1["items"][0]["repo"] == "BabylonJS/Babylon.js"
-    assert ("langchain-ai/design-agent", 104) not in live_calls  # pre-filtered before API call
-    assert ("foo/chatter", 8) not in live_calls                  # P3 pre-filtered before API call
-    assert ("IfcOpenShell/IfcOpenShell", 10484) not in live_calls  # re-classified as P3 feedback -> 0 API call!
-    assert len(sent_log.read_text().splitlines()) == 1
+def test_owed_incomplete_search_and_timeout_fail_closed(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    fetch = m.inbox_fetch
+    m.inbox_fetch = lambda *a: {"total_count": 3, "items": []}
+    with pytest.raises(m.CacheDown, match="pagination"):
+        m.open_prs()
+    with pytest.raises(m.CacheDown, match="time budget"):
+        fetch("/unused", 0)
 
-    # 2. Immediate repeat pass: BabylonJS deduped (cooldown) AND neovim cached in sla_resolved (0 API calls for both!)
-    live_calls.clear()
-    res2 = mod.run_sla_alert(sla_hours=4.0, cooldown_hours=24.0, days=14, dry_run=False)
-    assert res2["due_count"] == 0 and res2["sent"] is False
-    assert ("BabylonJS/Babylon.js", 19378) not in live_calls
-    assert ("neovim/neovim", 43178) not in live_calls
-    assert len(sent_log.read_text().splitlines()) == 1
 
-    # 3. New maintainer nudge arrives on BabylonJS#19378 and sits >=4h -> re-triggers alert!
-    t_newer_old = mod.iso(mod.now() - timedelta(hours=5))
-    rows.append({
-        "id": "comment:6", "at": t_newer_old, "repo": "BabylonJS/Babylon.js", "number": 19378, "title": "ComputeEffect",
-        "reason": "mention", "kind": "comment", "author": "deltakosh", "class": "correction", "own_thread": True,
-        "review_state": None, "url": "https://github.com/BabylonJS/Babylon.js/pull/19378#c6", "body": "Up @kvnloo",
-    })
-    (tmp_path / "feedback.jsonl").write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
-    res3 = mod.run_sla_alert(sla_hours=4.0, cooldown_hours=24.0, days=14, dry_run=False)
-    assert res3["due_count"] == 1 and res3["sent"] is True
-    assert len(sent_log.read_text().splitlines()) == 2
+def test_responses_head_update_bot_policy_and_nudge_without_review(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = pr(1, False)
+    p["commits"]["nodes"][0]["commit"]["committedDate"] = "2026-12-12T01:00:00Z"
+    p["headRefOid"] = "b"*40
+    assert m.pr_item(p)["updated_after_review"]
+    p["comments"] = pr()["comments"]
+    p["reviewDecision"] = None
+    p["reviews"]["nodes"] = []
+    assert m.pr_item(p)["bump"]
+    p["comments"]["nodes"][0]["author"]["__typename"] = "Bot"
+    assert m.pr_item(p) is None
+    p["comments"] = pr()["comments"]
+    p["comments"]["nodes"][0]["body"] = "Please sign the CLA."
+    feed(m, p)
+    assert m.triage(m.upstream_items(), True)["owner"] == [p["url"]]
+    assert m.run_sla_alert()["sent"]
+    m.now = lambda: m.parse("2026-12-19T00:17:00Z")
+    assert not m.run_sla_alert()["sent"]
+
+
+def test_already_delivered_complaint_visible_without_second_push(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = pr()
+    feed(m, p)
+    m.save(m.BACKOFF, {"org/project": {"items": [{"url": p["comments"]["nodes"][0]["url"]}]}})
+    m.RECEIPTS.write_text(_json.dumps({"repo":"org/project", "number":1, "id":"comment:1", "ok":True}))
+    res = m.run_sla_alert()
+    assert not res["sent"] and "org/project" in res["backoff"]
+    assert m.upstream_items()[0]["backoff"]
+
+
+def test_poll_new_human_event_bypasses_interval(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    m.save(m.STATE, {"last_poll": m.iso(m.now()), "last_sla_check": m.iso(m.now())})
+    m.scan = lambda *a, **k: [dict(id="fresh", own_thread=True, url=pr()["url"], body="Up @kvnloo")]
+    calls = []
+    m.run_sla_alert = lambda **kw: calls.append(kw)
+    m.cmd_poll()
+    assert len(calls) == 1
+
+
+def test_card_body_exact_metadata_no_raw_review(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    item = m.pr_item(pr())
+    commands = []
+    def run(cmd, **kw):
+        commands.append(cmd)
+        return m.subprocess.CompletedProcess(cmd, 0, '{"id":"t_example"}')
+    monkeypatch.setattr(m.subprocess, "run", run)
+    assert m.create_card(item, "event-key") == "t_example"
+    cmd = commands[0]
+    body = cmd[cmd.index("--body") + 1]
+    assert all(x in body for x in (item["url"], item["head"], "boat.dev"))
+    assert item["latest_body"] not in body
+    assert cmd[cmd.index("--assignee") + 1] == "poteto"
+    assert cmd[cmd.index("--idempotency-key") + 1] == "event-key"
+
+
+def test_rolling_search_pages_use_stable_order_and_cover_new_tail(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    def fetch(path, deadline, query=None):
+        if query:
+            ids = _json.loads(query.split("ids:")[1].split(")")[0])
+            nodes = []
+            for key in ids:
+                p = dict(pr(int(key)), updatedAt="2026-12-15T22:51:35Z", state="CLOSED")
+                for name in ("comments", "reviews", "reviewThreads"):
+                    p[name]["totalCount"] = len(p[name]["nodes"])
+                nodes.append(p)
+            return {"data": {"nodes": nodes}}
+        assert "sort=created&order=asc" in path
+        first = path.endswith("page=1")
+        ids = range(1, 101) if first else (101, 102)
+        return {"total_count": 101 if first else 102,
+                "items": [{"node_id": str(i), "html_url": pr(i)["url"]} for i in ids]}
+    m.inbox_fetch = fetch
+    assert len(m.open_prs()) == 102
+
+
+def test_failed_card_retries_without_replaying_success(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    feed(m, pr(), pr(2))
+    items = m.upstream_items()
+    def fail_one(item, key):
+        if item["number"] == 1:
+            raise OSError("busy")
+        return "t_2"
+    m.create_card = fail_one
+    first = m.triage(items, False)
+    assert len(first["failed"]) == 1 and first["created"] == ["t_2"]
+    m.create_card = lambda it, key: "t_1"
+    second = m.triage(items, False)
+    assert len(second["duplicate"]) == 1 and second["created"] == ["t_1"]
+
+
+def test_new_bump_does_not_reuse_card_or_notify_unrelated_person(tmp_path, monkeypatch):
+    m = inbox(tmp_path, monkeypatch)
+    p = dict(pr(), reviewDecision=None)
+    p["reviews"]["nodes"] = []
+    feed(m, p)
+    m.create_card = lambda it, key: key
+    first = m.triage(m.upstream_items(), False)["created"]
+    comment = p["comments"]["nodes"][0]
+    comment["id"] = "next"
+    second = m.triage(m.upstream_items(), False)["created"]
+    assert first and second and first != second
+    comment["body"] = "Up @someone-else"
+    assert not m.run_sla_alert(dry_run=True)["due_count"]

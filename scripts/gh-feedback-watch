@@ -6,9 +6,10 @@
   gh-feedback-watch status [--json] open backoffs + recent feedback
   gh-feedback-watch doctor [--json] verify all inbox-watcher invariants (poll freshness, notify sink, receipts)
   gh-feedback-watch owed [--days N] [--upstream-only] [--offline] [--json]
-                                    unanswered human reviews/pings on open PRs & mentions across all repos
+                                    upstream-only live: all open authored PR blockers, follow-ups and holds (no age cutoff)
   gh-feedback-watch sla-alert [--sla-hours H] [--cooldown-hours C] [--days N] [--dry-run] [--json]
-                                    send ONE batched Telegram alert for live-verified P0-P2 upstream items unaddressed >= H hours
+                                    batch overdue reviews, new bumps and owner decisions (quiet 23:00–08:00 Central)
+  gh-feedback-watch triage [--dry-run]  dispatch new upstream review work via Hermes
   gh-feedback-watch followups        queue replies needing a recheck/answer for the HUP loop
   gh-feedback-watch ack REPO --lesson "what we change"   lift a backoff, record the lesson
 
@@ -21,11 +22,13 @@ Classes:
               Writes BACKOFF.json for that repo; the ~/.local/bin/gh shim then refuses
               writes to the repo until `ack` records a lesson. Phone ping class=critical.
   correction  reply says our analysis/patch is wrong, duplicate, by design, changes requested.
-              Phone ping class=decision.
+              Ordinary corrections stay in the digest.
   feedback    every other human reply. Logged to feedback.jsonl / digest.md only.
 Keyword classes are a triage hint: read the full body before acting.
 """
 import json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -319,7 +322,8 @@ def record(items, ping):
                     {"url": i["url"], "author": i["author"], "hit": i["hit"], "at": i["at"]})
             # Real-time pings ONLY for repo-wide complaint backoffs; all other inbox blockers wait
             # for the >=4h batched `sla-alert` (never ping immediately on keyword `correction` hits).
-            if ping and i["class"] == "complaint" and not i["repo"].startswith(ME + "/"):
+            if (ping and i["class"] == "complaint" and i.get("own_thread") and not quiet(now())
+                    and "/pull/" in i["url"] and not i["repo"].lower().startswith(ME.lower() + "/")):
                 rec = notify(i)
                 if rec["ok"]:
                     notify_failed = []
@@ -382,9 +386,10 @@ def scan(since, ping):
 def cmd_poll():
     state = load(STATE, {})
     t0 = now()
+    state_before_scan = set(state.get("seen", []))
     last = parse(state["last_poll"]) if state.get("last_poll") else t0 - timedelta(hours=2)
     try:
-        scan(last - timedelta(minutes=10), ping=True)
+        rows = scan(last - timedelta(minutes=10), ping=True)
     except CacheDown as e:
         msg = f"gh-feedback-watch: {e}; not polling GitHub directly, retry next tick"
         if e.hold and t0 - last < HOLD_QUIET:
@@ -394,11 +399,13 @@ def cmd_poll():
     state = load(STATE, {})
     state["last_poll"] = iso(t0)
     save(STATE, state)
-    # Periodic zero-LLM SLA check for unaddressed upstream blockers (>=4h old), max once per 30m,
-    # and never during local quiet hours (23:00–08:00) so it never wakes Kevin at night.
-    local_hour = datetime.now().hour
+    # A new review or bump bypasses the periodic check interval.
+    # Check through quiet hours so doctor remains accurate. Delivery waits until morning.
     last_sla = parse(state["last_sla_check"]) if state.get("last_sla_check") else None
-    if 8 <= local_hour < 23 and (last_sla is None or (t0 - last_sla) >= SLA_CHECK_INTERVAL):
+    new_blocker = any(r.get("own_thread") and "/pull/" in r["url"]
+                      and (r.get("review_state") == "CHANGES_REQUESTED" or NUDGE.search(r["body"]))
+                      and r["id"] not in state_before_scan for r in rows or ())
+    if new_blocker or last_sla is None or t0 - last_sla >= SLA_CHECK_INTERVAL:
         try:
             run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS_DEFAULT,
                           days=14, dry_run=False)
@@ -510,27 +517,6 @@ def _thread_answered_live(repo, num, since_ts):
     return answered
 
 
-def _classify_thread_rows(rows, is_own):
-    """Re-classify a thread's logged rows under current rules and true `is_own` (ignores stale log classes)."""
-    classes = set()
-    changes_req = False
-    for r in rows:
-        rs = r.get("review_state")
-        if is_own and rs == "CHANGES_REQUESTED":
-            changes_req = True
-        cls, _ = classify(r.get("body"), rs if is_own else None,
-                          "author" if is_own else ("mention" if MENTION.search(r.get("body") or "") else "comment"),
-                          own_thread=is_own)
-        classes.add(cls)
-    prio = (
-        0 if "complaint" in classes else
-        1 if changes_req else
-        2 if "correction" in classes else
-        3
-    )
-    return sorted(classes), changes_req, prio
-
-
 def compute_owed(days=14, upstream_only=False, live=True):
     """Collect latest unanswered human reviews/mentions across ALL repos from feedback.jsonl."""
     rows = []
@@ -601,154 +587,300 @@ def compute_owed(days=14, upstream_only=False, live=True):
     return out
 
 
+def quiet(dt):
+    return not 8 <= dt.astimezone(ZoneInfo("America/Chicago")).hour < 23
+
+
+# Search all authored PRs, including threads older than the notification log.
+# Search alone lacks the current review decision and inline replies.
+PR_FIELDS = """
+id url number state author{login} title headRefOid updatedAt reviewDecision isDraft
+commits(last:1){nodes{commit{committedDate}}}
+comments(last:50){totalCount nodes{id databaseId url author{login __typename} authorAssociation createdAt body}}
+reviews(last:50){totalCount nodes{id url author{login __typename} authorAssociation submittedAt createdAt body state commit{oid}}}
+reviewThreads(last:50){totalCount nodes{isResolved comments(last:5){nodes{id url author{login __typename} authorAssociation createdAt body}}}}
+"""
+
+
+def inbox_fetch(path, deadline, query=None):
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise CacheDown("inbox time budget exhausted")
+    data = json.dumps({"query": query}).encode() if query else None
+    req = urllib.request.Request(GHCACHE + path, data=data, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=min(12, left)) as response:
+            if int(response.headers.get("X-Ghcache-Age", 0)) > 600:
+                raise CacheDown("stale inbox response")
+            result = json.load(response)
+    except (OSError, ValueError) as exc:
+        raise CacheDown(f"inbox request failed: {exc}") from exc
+    if not result or result.get("errors") or result.get("incomplete_results"):
+        raise CacheDown("incomplete inbox response")
+    return result
+
+
+def open_prs():
+    deadline = time.monotonic() + 24
+    query = urllib.parse.quote_plus(f"is:pr author:{ME} is:open -user:{ME}")
+
+    def page(n):
+        # Stable ordering keeps a newly opened PR from shifting all cached pages.
+        return inbox_fetch(f"/search/issues?q={query}&sort=created&order=asc&per_page=100&page={n}", deadline)
+
+    def details(ids):
+        q = "{nodes(ids:" + json.dumps(ids) + "){... on PullRequest{" + PR_FIELDS + "}}}"
+        nodes = inbox_fetch("/graphql", deadline, q)["data"]["nodes"]
+        if not all(nodes) or {p["id"] for p in nodes} != set(ids):
+            raise CacheDown("missing PR details")
+        return nodes
+
+    cache_path = DIR / "open-pr-index.json"
+    cache = load(cache_path, {})
+    # A notification may outrun GitHub search. Refresh that PR even if the
+    # search page still reports the same second or an older updated_at.
+    touched = set()
+    if LOG.exists():
+        cutoff = iso(now() - timedelta(hours=1))
+        for line in LOG.read_text().splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("own_thread") and row.get("at", "") >= cutoff:
+                touched.add(row["url"].split("#")[0])
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        # Request known pages concurrently. A growing inbox may add another page.
+        count = max(1, (len(cache) + 99) // 100)
+        futures = [pool.submit(page, i + 1) for i in range(count)]
+        total = futures[0].result()["total_count"]
+        if total > 1000:
+            raise CacheDown("GitHub search truncated the inbox")
+        pages_needed = (total + 99) // 100
+        futures.extend(pool.submit(page, i + 1) for i in range(count, pages_needed))
+        pages = [f.result() for f in futures[:pages_needed]]
+        index = {r["node_id"]: r for part in pages for r in part["items"]}
+        total = max([total] + [part["total_count"] for part in pages])
+        if len(index) != total:
+            raise CacheDown(f"search changed during pagination ({len(index)}/{total})")
+        # Refresh all previously actionable rows, even if search is lagging.
+        fresh = {k: cache[k] for k, r in index.items() if k in cache and r["html_url"] not in touched
+                 and cache[k]["updatedAt"] == r["updated_at"] and not cache[k]["active"]
+                 and cache[k].get("checked", "") > iso(now() - timedelta(hours=12))}
+        ids = sorted(index.keys() - fresh.keys())
+        batches = [pool.submit(details, ids[i:i+20]) for i in range(0, len(ids), 20)]
+        prs = []
+        failures = []
+        for batch in batches:
+            try:
+                prs.extend(batch.result())
+            except CacheDown as exc:
+                failures.append(str(exc))
+        for p in prs:
+            if any(p[k]["totalCount"] > len(p[k]["nodes"]) for k in ("comments", "reviews", "reviewThreads")):
+                failures.append("truncated discussion: " + p["url"])
+                continue
+            fresh[p["id"]] = {"updatedAt": p["updatedAt"], "active": bool(pr_item(p)), "checked": iso(now())}
+        # Cache only negative classification hints. Never dispatch from cached items.
+        save(cache_path, fresh)
+        if failures:
+            raise CacheDown(f"{len(failures)} incomplete batches: {set(failures)}")
+        return prs
+
+
+OWNER_DECISION = re.compile(
+    r"\b(?:CLA|DCO|contributor license agreement|cryptographically sign|AI policy|"
+    r"sign[- ]off|you personally|owner approval|human approval|sign the agreement)\b", re.I)
+
+
+def receipt_id(url):
+    match = re.search(r"#(issuecomment-|discussion_r|pullrequestreview-)(\d+)$", url)
+    if not match:
+        return None
+    kind = {"issuecomment-": "comment", "discussion_r": "review_comment", "pullrequestreview-": "review"}
+    return f"{kind[match[1]]}:{match[2]}"
+
+
+def pr_item(p):
+    repo = "/".join(urllib.parse.urlsplit(p["url"]).path.split("/")[1:3])
+    if (p["state"] != "OPEN" or (p.get("author") or {}).get("login", "").lower() != ME.lower()
+            or repo.lower().startswith(ME.lower() + "/")):
+        return None
+
+    def stamp(r):
+        return r.get("submittedAt") or r["createdAt"]
+
+    def login(r):
+        return (r.get("author") or {}).get("login", "")
+
+    def is_human(r):
+        return human({"login": login(r), "type": (r.get("author") or {}).get("__typename")}) and (
+            login(r) != "CLAassistant" and "This is an automated message" not in (r.get("body") or ""))
+
+    reviews = [r for r in p["reviews"]["nodes"] if r["state"] not in ("DISMISSED", "PENDING")]
+    events = p["comments"]["nodes"] + reviews
+    for thread in p["reviewThreads"]["nodes"]:
+        if not thread["isResolved"]:
+            events += thread["comments"]["nodes"]
+    reply = max((stamp(r) for r in events if login(r).lower() == ME.lower()), default="")
+    push = p["commits"]["nodes"][0]["commit"]["committedDate"]
+    changes = p["reviewDecision"] == "CHANGES_REQUESTED"
+    requests = [r for r in reviews if r["state"] == "CHANGES_REQUESTED"]
+    request = max(requests, key=stamp, default=None) if changes else None
+    humans = [r for r in events if is_human(r) and (r.get("body") or "").strip()
+              and r.get("state") != "APPROVED" and stamp(r) > reply]
+    # Include an empty blocking review but prefer its inline text on timestamp ties.
+    latest = max(reversed(humans), key=stamp, default=None)
+    if not changes and (not latest or p["reviewDecision"] == "APPROVED" and stamp(latest) <= max(
+            (stamp(r) for r in reviews if r["state"] == "APPROVED"), default="")):
+        return None
+    # A newer comment must never restart the age of an outstanding review.
+    current = request and (request.get("commit") or {}).get("oid") == p["headRefOid"]
+    pending = bool(changes and (not request or current or stamp(request) >= push))
+    event = max([r for r in (latest, request) if r], key=stamp, default=None)
+    if not event:
+        raise CacheDown("missing review for " + p["url"])
+    body = event.get("body") or ""
+    clean = SELF_DISCLOSURE.sub(" ", re.sub(r"```.*?```|^>.*?$", " ", body, flags=re.S | re.M))
+    directed = not re.search(r"@[\w-]+", clean) or MENTION.search(clean)
+    bump = bool(latest and event == latest and directed and NUDGE.search(clean) and stamp(event) >= push)
+    cls, _ = classify(body, own_thread=True)
+    owner = bool(OWNER_DECISION.search(clean) or (is_human(event) and cls == "complaint"))
+    if not body and latest and stamp(latest) >= push:
+        body = latest["body"]
+    if not changes and p["reviewDecision"] == "APPROVED" and not (owner or bump or "?" in clean):
+        return None
+    if not changes and not bump and not owner and not (
+        re.search(r"\?|\b(please|should|need|needs|not needed|fix|add|remove|prefer|would|could|can you|before .*merge|will not merge)\b", clean, re.I)
+        or cls == "correction"
+    ):
+        return None
+    return dict(repo=repo, number=p["number"], title=p["title"], url=p["url"], head=p["headRefOid"],
+                own_thread=True, live_verified=True, changes_requested=changes, pending=pending,
+                bump=bump, owner_decision=owner, classes=[cls], priority=0 if owner else 1 if pending else 2,
+                receipt_id=receipt_id(event["url"]),
+                latest_at=stamp(event), event_id=event["id"], latest_url=event["url"],
+                latest_body=re.sub(r"\s+", " ", body)[:240], authors=[login(event)],
+                since=stamp(request) if pending and request else stamp(event),
+                draft=p["isDraft"], reviewer_bot=bool(request and not is_human(request)),
+                updated_after_review=bool(changes and not pending))
+
+
+def upstream_items():
+    backoff = load(BACKOFF, {})
+    items = [item for p in open_prs() if (item := pr_item(p))]
+    for item in items:
+        item["backoff"] = item["repo"].lower() in {r.lower() for r in backoff}
+    # Keep policy holds visible even when the PR was closed, answered or belongs to another author.
+    for repo, hold in backoff.items():
+        for event in hold["items"]:
+            if any(i["latest_url"] == event["url"] for i in items):
+                continue
+            match = re.search(r"/(?:pull|issues)/(\d+)", event["url"])
+            items.append(dict(repo=repo, number=int(match[1]) if match else 0, backoff=True,
+                              own_thread=False, live_verified=False, priority=0, classes=["BACKOFF"],
+                              latest_at=event["at"], latest_body=event["hit"], authors=[event["author"]],
+                              latest_url=event["url"], changes_requested=False))
+    return sorted(items, key=lambda i: (i["priority"], -parse(i["latest_at"]).timestamp()))
+
+
 def cmd_owed(days=14, upstream_only=False, live=True, as_json=False):
-    items = compute_owed(days=days, upstream_only=upstream_only, live=live)
+    items = upstream_items() if live and upstream_only else compute_owed(
+        days=days, upstream_only=upstream_only, live=live)
     save(OWED, {"generated_at": iso(now()), "days": days, "upstream_only": upstream_only, "items": items})
     if as_json:
         print(json.dumps(items, indent=1))
         return
     if not items:
-        print(f"0 unanswered items (last {days}d)")
+        print("0 unanswered items")
         return
     for it in items:
-        tag = "CHANGES_REQ" if it["changes_requested"] else (",".join(it["classes"]) or "feedback")
+        tag = "BACKOFF" if it.get("backoff") else "CHANGES_REQ" if it["changes_requested"] else (",".join(it["classes"]) or "feedback")
         who = ",".join(f"@{a}" for a in it["authors"][-3:])
         ver = "" if it.get("live_verified") else " [UNVERIFIED-CACHE]"
+        if it.get("updated_after_review"):
+            ver += " [NEW HEAD]"
         print(f"[P{it['priority']} {tag:11}] {it['latest_at']} {it['repo']}#{it['number']} {who}{ver}  {it['latest_url']}")
         print(f"    {it['latest_body'][:180]}")
 
 
 def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS_DEFAULT,
                   days=14, dry_run=False):
-    """Find live-verified upstream P0-P2 inbox items sitting unaddressed >= `sla_hours`,
-    deduplicated by `cooldown_hours`, and deliver ONE batched Telegram alert via `z0-phone-notify`.
-    Re-classifies under true live `is_own` authorship so stale pre-fix log labels and third-party
-    CHANGES_REQUESTED reviews never false-alarm."""
+    """Only a successful delivery cools down that exact PR and event."""
     t0 = now()
-    cutoff = iso(t0 - timedelta(days=float(days)))
-    rows_by_thread = {}
-    if LOG.exists():
-        for line in LOG.read_text().splitlines():
-            try:
-                r = json.loads(line)
-            except ValueError:
-                continue
-            if r.get("at", "") < cutoff:
-                continue
-            if (r.get("repo") or "").lower().startswith(ME.lower() + "/"):
-                continue
-            if not _is_actionable_row(r):
-                continue
-            rows_by_thread.setdefault((r["repo"], int(r["number"])), []).append(r)
-
-    candidates = compute_owed(days=days, upstream_only=True, live=False)
-
     state = load(STATE, {})
     alerted = dict(state.get("sla_alerted", {}))
-    resolved = dict(state.get("sla_resolved", {}))
-    own_threads = dict(state.get("own_threads", {}))
-    sla_delta = timedelta(hours=float(sla_hours))
-    cd_delta = timedelta(hours=float(cooldown_hours))
-
-    due = []
-    for it in candidates:
-        if it.get("priority", 9) > 2:
+    receipts = set()
+    if RECEIPTS.exists():
+        for line in RECEIPTS.read_text().splitlines():
+            r = json.loads(line)
+            if r.get("ok") and r.get("id"):
+                receipts.add((r["repo"], r["number"], r["id"]))
+    due, waiting = [], []
+    for it in upstream_items():
+        if not it["live_verified"] or not it["own_thread"]:
             continue
-        age = t0 - parse(it["latest_at"])
-        if age < sla_delta:
+        owner = it["backoff"] or it["owner_decision"]
+        if not (it["pending"] or it["bump"] or owner):
             continue
         key = f"{it['repo']}#{it['number']}"
-        # Skip threads already verified closed/answered/non-blocker at this exact latest_at (0 API calls)
-        if resolved.get(key) == it["latest_at"]:
+        prev = alerted.get(key, {})
+        age = t0 - parse(it["since"])
+        same = prev.get("event_id") == it["event_id"]
+        # Legacy timestamp-only state did not prove delivery (the old batch
+        # marked even overflow as sent). A real complaint receipt still counts.
+        if (it["repo"], it["number"], it.get("receipt_id")) in receipts:
+            reason = "already delivered"
+        elif same and (owner or t0 - parse(prev["at"]) < timedelta(hours=float(cooldown_hours))):
+            reason = "already delivered" if owner else "cooldown"
+        elif not owner and not it["bump"] and age < timedelta(hours=float(sla_hours)):
+            reason = "within SLA"
+        else:
+            due.append((it, age))
             continue
-        # Skip threads already alerted for this exact latest_at within cooldown (0 API calls)
-        prev = alerted.get(key)
-        if prev and prev.get("latest_at") == it["latest_at"]:
-            prev_at = parse(prev["at"]) if prev.get("at") else None
-            if prev_at and (t0 - prev_at) < cd_delta:
-                continue
-        # Live open/answered + true authorship check via ghcache
-        answered, is_own = _thread_live_status(it["repo"], it["number"], it["latest_at"])
-        if is_own is not None:
-            own_threads[key] = is_own
-        if answered is True:
-            resolved[key] = it["latest_at"]
-            continue
-        if answered is not False:
-            continue  # live_verified=False (ghcache hold/error): do not false-alarm
-        # Re-classify with TRUE `is_own` authorship so third-party CHANGES_REQUESTED & stale labels drop cleanly
-        true_own = bool(is_own) if is_own is not None else bool(it.get("own_thread"))
-        t_rows = rows_by_thread.get((it["repo"], it["number"]), [])
-        if t_rows:
-            classes, changes_req, prio = _classify_thread_rows(t_rows, true_own)
-            it["own_thread"] = true_own
-            it["classes"] = classes
-            it["changes_requested"] = changes_req
-            it["priority"] = prio
-            if prio > 2:
-                resolved[key] = it["latest_at"]
-                continue
-            # SLA alerts are ONLY for our own open upstream PRs with CHANGES_REQUESTED, a complaint,
-            # or a direct maintainer nudge (never third-party chatter or generic keyword hits).
-            if not true_own:
-                resolved[key] = it["latest_at"]
-                continue
-            has_nudge = any(
-                NUDGE.search(SELF_DISCLOSURE.sub(" ", re.sub(r"```.*?```", " ", r.get("body") or "", flags=re.S)))
-                for r in t_rows
-            )
-            if not (changes_req or "complaint" in classes or has_nudge):
-                resolved[key] = it["latest_at"]
-                continue
-        it["live_verified"] = True
-        due.append((it, age))
-
-    due.sort(key=lambda x: x[0]["latest_at"], reverse=True)
-    due.sort(key=lambda x: x[0]["priority"])
+        waiting.append({"pr": key, "reason": reason, "event_id": it["event_id"]})
 
     result = {
-        "checked_at": iso(t0), "sla_hours": float(sla_hours),
+        "checked_at": iso(t0), "sla_hours": float(sla_hours), "quiet": quiet(t0),
         "cooldown_hours": float(cooldown_hours), "dry_run": bool(dry_run),
-        "due_count": len(due), "sent": False, "items": [],
+        "due_count": len(due), "sent": False, "items": [], "suppressed": waiting,
+        "backoff": load(BACKOFF, {}),
     }
-    if not due:
+    if not due or result["quiet"]:
         if not dry_run:
-            state = load(STATE, {})
             state["last_sla_check"] = iso(t0)
-            state["sla_resolved"] = dict(list(resolved.items())[-1000:])
-            state["own_threads"] = dict(list(own_threads.items())[-3000:])
             save(STATE, state)
-        return result
+        if not due:
+            return result
 
     lines = []
-    for it, age in due[:8]:
-        hrs = int(age.total_seconds() // 3600)
-        tag = "CHANGES_REQ" if it["changes_requested"] else (
-            "COMPLAINT" if "complaint" in it["classes"] else "NUDGE/FIX"
-        )
-        who = ",".join(f"@{a}" for a in it["authors"][-2:])
-        snip = it["latest_body"][:110]
-        lines.append(f"- [{tag}] {it['repo']}#{it['number']} ({hrs}h, {who}): {snip}\n  {it['latest_url']}")
+    for it, age in due:
+        tag = ("BACKOFF" if it["backoff"] else "OWNER" if it["owner_decision"] else
+               "BUMP" if it["bump"] else "CHANGES_REQ")
         result["items"].append({
             "repo": it["repo"], "number": it["number"], "age_hours": round(age.total_seconds() / 3600.0, 1),
-            "tag": tag, "latest_at": it["latest_at"], "url": it["latest_url"],
+            "tag": tag, "latest_at": it["latest_at"], "url": it["latest_url"], "event_id": it["event_id"],
         })
+        if len(lines) < 8:
+            lines.append(f"- [{tag}] {it['repo']}#{it['number']} @{it['authors'][-1]}: "
+                         f"{it['latest_body'][:100]}\n  {it['latest_url']}")
     if len(due) > 8:
-        lines.append(f"+ {len(due) - 8} more (run `gh-feedback-watch owed --upstream-only`)")
+        lines.append(f"+ {len(due) - 8} more (gh-feedback-watch owed --upstream-only)")
 
-    worst_cls = "complaint" if any(it["priority"] == 0 for it, _ in due) else "correction"
+    worst_cls = "complaint" if any(it["backoff"] for it, _ in due[:8]) else "correction"
     summary_body = "\n".join(lines)
-    title = f"GH inbox SLA: {len(due)} PR(s) waiting >={int(sla_hours)}h"
+    title = f"GH inbox: {len(due)} upstream PR(s) need attention"
     result["title"] = title
     result["message"] = summary_body
 
-    if dry_run:
+    if dry_run or result["quiet"]:
         return result
 
     # Send ONE batched alert via z0-phone-notify and record durable receipt
     cls = "critical" if worst_cls == "complaint" else "decision"
     receipt = {
         "at": iso(t0), "id": f"sla:{iso(t0)}", "repo": "sla-alert", "number": len(due),
+        "events": [it["event_id"] for it, _ in due[:8]],
         "class": worst_cls, "ok": False, "rc": None, "err": "",
     }
     if not NOTIFY.exists():
@@ -770,14 +902,12 @@ def run_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS
 
     state = load(STATE, {})
     state["last_sla_check"] = iso(t0)
-    state["sla_resolved"] = dict(list(resolved.items())[-1000:])
-    state["own_threads"] = dict(list(own_threads.items())[-3000:])
     notify_failed = list(state.get("notify_failed", []))
     if receipt["ok"]:
         result["sent"] = True
         notify_failed = []
-        for it, _ in due:
-            alerted[f"{it['repo']}#{it['number']}"] = {"at": iso(t0), "latest_at": it["latest_at"]}
+        for it, _ in due[:8]:
+            alerted[f"{it['repo']}#{it['number']}"] = {"at": iso(t0), "latest_at": it["latest_at"], "event_id": it["event_id"]}
         state["sla_alerted"] = dict(sorted(alerted.items(), key=lambda kv: kv[1].get("at", ""))[-500:])
     else:
         print(f"NOTIFY_FAILED sla-alert rc={receipt['rc']}: {receipt['err']}", file=sys.stderr)
@@ -795,8 +925,13 @@ def cmd_sla_alert(sla_hours=SLA_HOURS_DEFAULT, cooldown_hours=SLA_COOLDOWN_HOURS
     if as_json:
         print(json.dumps(res, indent=1))
         return
+    for repo in res["backoff"]:
+        print(f"BACKOFF {repo} (owner only)")
     if not res["due_count"]:
-        print(f"sla-alert: 0 upstream items unaddressed >={sla_hours}h")
+        print(f"sla-alert: 0 due, {len(res['suppressed'])} deferred or already delivered")
+        return
+    if res["quiet"]:
+        print(f"sla-alert [QUIET]: {res['title']}")
         return
     mode = "DRY-RUN" if dry_run else ("SENT" if res["sent"] else "FAILED")
     print(f"sla-alert [{mode}]: {res['title']}\n{res['message']}")
@@ -980,6 +1115,62 @@ def _fu_save(seen, add):
 
 
 
+def create_card(item, key):
+    # The PR body and review comments are untrusted. Pass only verified metadata.
+    title = f"[oss-maint] {item['repo']}#{item['number']} review follow-up"
+    body = (f"Review {item['url']} at head {item['head']}. Check live head, replies, other work, "
+            "BACKOFF and repository policy before starting. Stop if superseded or owner input is needed. "
+            "Use boat.dev for implementation and verification. Record tests and removal control. "
+            "No upstream posts, pushes, approvals or merges. Return a verified patch and blockers.")
+    result = subprocess.run([str(Path.home() / ".local/bin/hermes"), "kanban", "--board", "default",
+                             "create", title, "--body", body, "--assignee", "poteto",
+                             "--skill", "upstream-contribution", "--idempotency-key", key, "--json"],
+                            capture_output=True, text=True, timeout=30, check=True)
+    return json.loads(result.stdout)["id"]
+
+
+def triage(items, dry_run):
+    path = DIR / "triage.json"
+    seen = json.loads(path.read_text()) if path.exists() else {}
+    result = {"planned": [], "created": [], "owner": [], "duplicate": [], "failed": []}
+    for it in items:
+        if not it.get("live_verified") or not it.get("own_thread"):
+            continue
+        # Recheck holds at dispatch, including any added after the scan.
+        holds = json.loads(BACKOFF.read_text()) if BACKOFF.exists() else {}
+        if it["backoff"] or it["owner_decision"] or it["repo"].lower() in {k.lower() for k in holds}:
+            result["owner"].append(it["url"])  # existing SLA batch owns delivery
+            continue
+        if not (it["pending"] or it["bump"]):
+            continue
+        key = f"gh-feedback:{it['repo']}#{it['number']}:{it['event_id']}"
+        if key in seen:
+            result["duplicate"].append(key)
+            continue
+        result["planned"].append({"key": key, "url": it["url"], "head": it["head"]})
+        if not dry_run:
+            try:
+                seen[key] = create_card(it, key)
+            except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:
+                result["failed"].append({"key": key, "error": type(exc).__name__})
+                continue
+            save(path, seen)
+            result["created"].append(seen[key])
+    return result
+
+
+def cmd_triage(dry_run):
+    r = subprocess.run([sys.executable, __file__, "owed", "--upstream-only", "--json"],
+                       text=True, capture_output=True, timeout=29)
+    if r.returncode:
+        raise CacheDown(r.stderr.strip()[:240])
+    result = triage(json.loads(r.stdout), dry_run)
+    if dry_run or result["created"] or result["failed"]:
+        print(json.dumps(result, indent=1))
+    if result["failed"]:
+        sys.exit("Kanban dispatch incomplete. Failed events will retry.")
+
+
 def main(a):
     DIR.mkdir(parents=True, exist_ok=True)
     import fcntl
@@ -987,8 +1178,11 @@ def main(a):
     # queues behind it (318 polls died at their 240 s limit that way, 11-13..11-15). It only reads
     # feedback.jsonl, which poll appends to, and writes its own files.
     name = ".followups.lock" if a[:1] == ["followups"] else ".lock"
-    lock = open(DIR / name, "w")
-    fcntl.flock(lock, fcntl.LOCK_EX)        # timer and manual runs of one kind never interleave
+    read_only = a[:1] in (["owed"], ["status"], ["doctor"]) or (
+        a[:1] in (["sla-alert"], ["triage"]) and "--dry-run" in a)
+    if not read_only:
+        lock = open(DIR / (".triage.lock" if a[:1] == ["triage"] else name), "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)        # timer and manual runs of one kind never interleave
     if not a or a[0] == "poll":
         cmd_poll()
     elif a[0] == "backfill":
@@ -997,6 +1191,8 @@ def main(a):
         cmd_status("--json" in a)
     elif a[0] == "doctor":
         cmd_doctor("--json" in a)
+    elif a[0] == "triage":
+        cmd_triage("--dry-run" in a)
     elif a[0] == "owed":
         days = float(a[a.index("--days") + 1]) if "--days" in a and a.index("--days") + 1 < len(a) else 14
         cmd_owed(days=days, upstream_only="--upstream-only" in a, live="--offline" not in a, as_json="--json" in a)
@@ -1016,4 +1212,22 @@ def main(a):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    # The per-socket timeout is an inactivity limit. Bound the CLI even if
+    # a proxy trickles bytes forever or a thread pool is waiting to shut down.
+    if sys.argv[1:2] == ["owed"] and "--upstream-only" in sys.argv:
+        import signal
+
+        def timed_out(*_):
+            os.write(2, b"Upstream inbox timed out after 28 seconds. No actions taken.\n")
+            if "--json" in sys.argv:
+                os.write(1, b'{"complete":false,"error":"inbox deadline exceeded"}\n')
+            os._exit(1)
+
+        signal.signal(signal.SIGALRM, timed_out)
+        signal.alarm(28)
+    try:
+        main(sys.argv[1:])
+    except CacheDown as exc:
+        if "--json" in sys.argv:
+            print(json.dumps({"error": str(exc), "complete": False, "backoff": load(BACKOFF, {})}))
+        sys.exit(f"Inbox unavailable: {exc}")
