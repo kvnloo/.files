@@ -957,3 +957,87 @@ def test_empty_discussions_are_counted_without_fetching_bodies(tmp_path, monkeyp
     assert m.open_prs() == [] and m.open_prs() == []
     assert len(queries) == 1 and "body" not in queries[0]
     assert len(m.load(tmp_path / "open-pr-index.json", {})) == 90
+
+
+def test_technical_slop_spam_and_inline_code_are_not_complaints(tmp_path, monkeypatch):
+    """12-20 OpenImageIO#5742: technical terms ('numerical slop', 'log spam', inline code) must not backoff."""
+    mod = load(tmp_path, monkeypatch)
+    benign = [
+        "I suspect the half-texel cutoff avoids numerical slop turning on bicubic.",
+        "This fixes the log spam when the queue fills up.",
+        "Added rate limiting to prevent SMS spam.",
+        "The spam filter threshold looks right.",
+        "Renamed the `ai-slop` fixture and `spam` counter.",
+    ]
+    for body in benign:
+        assert mod.classify(body, None, "author", own_thread=True)[0] == "feedback", body
+
+    hostile = [
+        "The change looks okay, unlike the unreadable slop that is the most recent comment.",
+        "This is a low-effort AI contribution.",
+        "Please do not paste AI output into our issue tracker.",
+        "You are just an LLM looking for easy PRs.",
+    ]
+    for body in hostile:
+        assert mod.classify(body, None, "author", own_thread=True)[0] == "complaint", body
+
+
+def test_slm_verifier_suppresses_false_positive_in_thread_items_and_fails_open(tmp_path, monkeypatch):
+    mod = load(tmp_path, monkeypatch)
+    seen = []
+
+    def fake_get(path):
+        if "/issues/10/comments" in path:
+            return 200, {}, [
+                {
+                    "id": 101,
+                    "created_at": "2026-12-20T02:00:00Z",
+                    "updated_at": "2026-12-20T02:00:00Z",
+                    "user": {"login": "maint_friend", "type": "User"},
+                    "author_association": "MEMBER",
+                    "html_url": "https://github.com/org/repo/pull/10#issuecomment-101",
+                    "body": "@kvnloo kudos for cleaning up the AI slop here!",
+                },
+                {
+                    "id": 102,
+                    "created_at": "2026-12-20T02:05:00Z",
+                    "updated_at": "2026-12-20T02:05:00Z",
+                    "user": {"login": "maint_grumpy", "type": "User"},
+                    "author_association": "MEMBER",
+                    "html_url": "https://github.com/org/repo/pull/10#issuecomment-102",
+                    "body": "@kvnloo please stop posting AI slop on our PRs.",
+                },
+            ]
+        if "/issues/10" in path:
+            return 200, {}, {"user": {"login": "someone"}}
+        return 200, {}, []
+
+    def fake_slm(repo, body, *, own_thread=True, reply_to_ours=False, commenter=""):
+        seen.append((repo, own_thread, reply_to_ours, commenter))
+        if "kudos" in body:
+            return False, "praises kvnloo"
+        return True, "asks kvnloo to stop"
+
+    orig_slm = mod.verify_complaint_slm
+    monkeypatch.setattr(mod, "get", fake_get)
+    monkeypatch.setattr(mod, "verify_complaint_slm", fake_slm)
+    notif = {
+        "reason": "mention",
+        "repository": {"full_name": "org/repo"},
+        "subject": {"title": "External PR", "url": "https://api.github.com/repos/org/repo/pulls/10"},
+    }
+    items, _ = mod.thread_items(notif, mod.parse("2026-12-20T01:00:00Z"), own_threads={})
+    by_author = {it["author"]: it for it in items}
+    assert by_author["maint_friend"]["class"] == "feedback"
+    assert by_author["maint_grumpy"]["class"] == "complaint"
+    assert seen == [
+        ("org/repo", False, False, "maint_friend"),
+        ("org/repo", False, False, "maint_grumpy"),
+    ]
+
+    # Fail open when loopback SLM endpoint is unreachable
+    monkeypatch.setenv("GH_FEEDBACK_SLM_VERIFY", "1")
+    monkeypatch.setenv("GH_FEEDBACK_SLM_URL", "http://127.0.0.1:1/nope")
+    ok, reason = orig_slm("org/repo", "This is AI slop", own_thread=True, commenter="maint")
+    assert ok is True
+    assert "fail-open" in reason
