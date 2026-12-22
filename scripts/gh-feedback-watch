@@ -724,14 +724,36 @@ reviewThreads(last:50){totalCount nodes{isResolved comments(last:10){totalCount 
 """
 
 
+# 12-22: GitHub aborts a GraphQL query after about 10 s with a 502, which ghcache answers as 503.
+# 40 PRs with PR_FIELDS took over 10 s (2 of 3 sampled batches); 10 took 1.8 to 4.1 s.
+DETAIL_BATCH = 10
+# Cold /search/issues pages take 7 to 11 s each and a 30 min cron tick always finds them cold.
+# The SIGALRM and triage subprocess limits below are derived from this.
+INBOX_BUDGET_S = 120
+# Search hits the same 10 s limit: 100 per page took up to 11 s and returned 502s, 50 took 5 to 6 s.
+SEARCH_PAGE = 50
+
+
 def inbox_fetch(path, deadline, query=None):
+    """One more try inside the same budget: GitHub 502s a single slow query now and then, and one
+    bad response would otherwise fail the whole run."""
+    try:
+        return _inbox_fetch_once(path, deadline, query)
+    except CacheDown as exc:
+        if time.monotonic() >= deadline:
+            raise
+        print(f"retrying inbox request once: {exc}", file=sys.stderr)
+        return _inbox_fetch_once(path, deadline, query)
+
+
+def _inbox_fetch_once(path, deadline, query=None):
     left = deadline - time.monotonic()
     if left <= 0:
         raise CacheDown("inbox time budget exhausted")
     data = json.dumps({"query": query}).encode() if query else None
     req = urllib.request.Request(GHCACHE + path, data=data, headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=min(18, left)) as response:
+        with urllib.request.urlopen(req, timeout=min(45, left)) as response:
             if int(response.headers.get("X-Ghcache-Age", 0)) > 600:
                 raise CacheDown("stale inbox response")
             result = json.load(response)
@@ -747,19 +769,19 @@ def search_index(pool, deadline, known):
     query = urllib.parse.quote_plus(f"is:pr author:{ME} is:open -user:{ME}")
 
     def page(n, order):
-        path = f"/search/issues?q={query}&sort=created&order={order}&per_page=100&page={n}"
+        path = f"/search/issues?q={query}&sort=created&order={order}&per_page={SEARCH_PAGE}&page={n}"
         part = inbox_fetch(path, deadline)
         total, rows = part.get("total_count"), part.get("items")
         if not isinstance(total, int) or not 0 <= total <= 1000:
             raise CacheDown("GitHub search truncated the inbox")
-        expected = max(0, min(100, total - 100 * (n - 1)))
+        expected = max(0, min(SEARCH_PAGE, total - SEARCH_PAGE * (n - 1)))
         if not isinstance(rows, list) or len(rows) != expected or any(
                 not isinstance(row, dict) or not row.get("node_id") or not row.get("html_url") for row in rows):
             raise CacheDown(f"incomplete search pagination at page {n}")
         return total, rows
 
     index = {}
-    count = max(1, min(10, (known + 99) // 100))
+    count = max(1, min(1000 // SEARCH_PAGE, -(-known // SEARCH_PAGE)))
     for order in ("asc", "desc"):
         futures = [pool.submit(page, n, order) for n in range(1, count + 1)]
         totals, seen = set(), set()
@@ -767,7 +789,7 @@ def search_index(pool, deadline, known):
         for future in futures:
             total, rows = future.result()
             totals.add(total)
-            needed = (total + 99) // 100
+            needed = -(-total // SEARCH_PAGE)
             futures.extend(pool.submit(page, n, order) for n in range(len(futures) + 1, needed + 1))
             for row in rows:
                 key = row["node_id"]
@@ -785,7 +807,7 @@ def search_index(pool, deadline, known):
 
 
 def open_prs():
-    deadline = time.monotonic() + 24
+    deadline = time.monotonic() + INBOX_BUDGET_S
 
     def details(ids, fields=PR_FIELDS):
         q = "{nodes(ids:" + json.dumps(ids) + "){... on PullRequest{" + fields + "}}}"
@@ -828,7 +850,7 @@ def open_prs():
                         fresh[p["id"]] = {"version": 2, "updatedAt": p["updatedAt"],
                                           "active": False, "checked": iso(now())}
             ids = sorted(index.keys() - fresh.keys())
-        batches = [pool.submit(details, ids[i:i+40]) for i in range(0, len(ids), 40)]
+        batches = [pool.submit(details, ids[i:i+DETAIL_BATCH]) for i in range(0, len(ids), DETAIL_BATCH)]
         prs = []
         failures = []
         for batch in batches:
@@ -1460,7 +1482,7 @@ def triage_health(error):
 
 def _triage_scan(dry_run):
     r = subprocess.run([sys.executable, __file__, "owed", "--upstream-only", "--json"],
-                       text=True, capture_output=True, timeout=29)
+                       text=True, capture_output=True, timeout=INBOX_BUDGET_S + 5)
     if r.returncode:
         raise CacheDown(r.stderr.strip()[:240])
     return triage(json.loads(r.stdout), dry_run)
@@ -1513,13 +1535,13 @@ if __name__ == "__main__":
 
         def timed_out(*_):
             save(DIR / "inbox-error.json", {"at": iso(now()), "error": "inbox deadline exceeded"})
-            os.write(2, b"Upstream inbox timed out after 28 seconds. No actions taken.\n")
+            os.write(2, b"Upstream inbox timed out. No actions taken.\n")
             if "--json" in sys.argv:
                 os.write(1, b'{"complete":false,"error":"inbox deadline exceeded"}\n')
             os._exit(1)
 
         signal.signal(signal.SIGALRM, timed_out)
-        signal.alarm(28)
+        signal.alarm(INBOX_BUDGET_S + 4)
     try:
         main(sys.argv[1:])
     except CacheDown as exc:

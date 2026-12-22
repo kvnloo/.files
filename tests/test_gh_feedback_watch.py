@@ -5,6 +5,7 @@ router address that no longer existed, so 318 polls in 3 days died at their 240 
 import fcntl
 import importlib.machinery
 import importlib.util
+import io
 import threading
 import sys
 from pathlib import Path
@@ -424,6 +425,9 @@ def inbox(tmp_path, monkeypatch):
     m = load(tmp_path, monkeypatch)
     for name in ("LOG", "OWED", "STATE", "RECEIPTS", "BACKOFF", "DIGEST", "NOTIFY"):
         monkeypatch.setattr(m, name, tmp_path / name)
+    # The pagination fixtures below are written as 100-row pages; production uses smaller ones.
+    assert m.SEARCH_PAGE <= 50
+    monkeypatch.setattr(m, "SEARCH_PAGE", 100)
     m.now = lambda: m.parse("2026-12-16T00:16:00Z")
     m.NOTIFY.write_text("#!/bin/sh\necho sent >> " + str(tmp_path / "sent") + "\n")
     m.NOTIFY.chmod(0o755)
@@ -541,7 +545,7 @@ def test_snapshot_batches_bypass_poll_lock_and_refresh_new_events(tmp_path, monk
     calls = []
 
     def fetch(path, deadline, query=None):
-        assert 0 < deadline - m.time.monotonic() <= 24
+        assert 0 < deadline - m.time.monotonic() <= m.INBOX_BUDGET_S
         if not query:
             return {"total_count": 1, "items": [{"node_id": p["id"], "updated_at": p["updatedAt"],
                                                  "html_url": p["url"]}]}
@@ -568,6 +572,50 @@ def test_owed_incomplete_search_and_timeout_fail_closed(tmp_path, monkeypatch):
         m.open_prs()
     with pytest.raises(m.CacheDown, match="time budget"):
         fetch("/unused", 0)
+
+
+def test_full_field_detail_queries_stay_small(tmp_path, monkeypatch):
+    """A 40-PR full-field query runs past GitHub's 10 s GraphQL limit (502)."""
+    m = inbox(tmp_path, monkeypatch)
+    prs = {str(n): pr(n) for n in range(1, 26)}
+    for p in prs.values():
+        for k in ("comments", "reviews", "reviewThreads"):
+            p[k]["totalCount"] = len(p[k]["nodes"])
+    sizes = []
+    def fetch(path, deadline, query=None):
+        if not query:
+            rows = [dict(node_id=k, html_url=p["url"], updated_at="x") for k, p in prs.items()]
+            return {"total_count": len(rows), "items": rows}
+        ids = _json.loads(query[query.index("["):query.index("]") + 1])
+        sizes.append(len(ids))
+        return {"data": {"nodes": [dict(prs[i], updatedAt="x") for i in ids]}}
+    m.inbox_fetch = fetch
+    assert len(m.open_prs()) == 25
+    assert sorted(sizes) == [5, 10, 10]
+
+
+@pytest.mark.parametrize("failures,ok", [(1, True), (2, False)])
+def test_inbox_request_is_retried_once(tmp_path, monkeypatch, failures, ok):
+    m = inbox(tmp_path, monkeypatch)
+    calls = []
+
+    class Response(io.BytesIO):
+        headers = {}
+
+    def urlopen(req, timeout):
+        calls.append(req)
+        if len(calls) <= failures:
+            raise m.urllib.error.HTTPError(req.full_url, 503, "Service Unavailable", {}, None)
+        return Response(b'{"data": 1}')
+
+    monkeypatch.setattr(m.urllib.request, "urlopen", urlopen)
+    deadline = m.time.monotonic() + 30
+    if ok:
+        assert m.inbox_fetch("/graphql", deadline, "{x}") == {"data": 1}
+    else:
+        with pytest.raises(m.CacheDown, match="503"):
+            m.inbox_fetch("/graphql", deadline, "{x}")
+    assert len(calls) == 2
 
 
 def test_responses_head_update_bot_policy_and_nudge_without_review(tmp_path, monkeypatch):
