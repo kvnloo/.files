@@ -2,6 +2,7 @@
 	random = !"git add -A; git commit -am \"$(echo $(curl -s https://whatthecommit.com/index.txt))\"; git push"
 [core]
 	pager = delta
+	hooksPath = /Users/kvn/.local/share/kvnloo-agents/githooks
 [interactive]
 	diffFilter = delta --color-only
 [delta]
@@ -39,10 +40,14 @@
 [init]
 	defaultBranch = main
 [credential "https://github.com"]
+	useHttpPath = true
 	helper = 
-	helper = !/usr/bin/gh auth git-credential
+	helper = !/Users/kvn/.local/share/kvnloo-agents/bin/gh-app-token git-credential
+	helper = !/opt/homebrew/bin/gh auth git-credential
 [credential "https://gist.github.com"]
 	helper = 
-	helper = !/usr/bin/gh auth git-credential
-[credential]
-	helper = /usr/lib/git-core/git-credential-libsecret
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[user]
+	name = kvnloo
+	email = 7121943+kvnloo@users.noreply.github.com
+	useConfigOnly = true

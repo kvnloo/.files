@@ -18,7 +18,7 @@ if ! command -v agent-reach >/dev/null 2>&1; then
   pipx install https://github.com/Panniantong/agent-reach/archive/main.zip
 fi
 
-agent-reach install --env=auto
+agent-reach setup
 
 if ! command -v yt-dlp >/dev/null 2>&1; then
   pipx install yt-dlp
